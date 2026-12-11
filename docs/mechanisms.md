@@ -887,6 +887,28 @@ called only from inside `AreaController`'s lock.
 A room that states no per-light levels is commanded entry by entry and membership is never consulted. That
 branch is the safety property: a light can only be singled out where the document says something about it.
 
+### A lamp that is off comes straight on
+
+CommandFanOut.Put is the one place a light is commanded, and it sends a turn-on to a lamp observed off with
+transition 0, stated rather than omitted so no device default fade applies. Dimming, switching off and a lamp
+already on keep the room's day or night fade. The reason: a dimmer fading up from zero stays below the level
+where its lamp ignites for most of a 15 s night fade, so the light seems not to come on, and a shorter fade only
+moves that point. A group counts as off only while every lamp beneath it is; unknown and unavailable count as
+off. The detector and the command log see the transition actually sent, so a lamp switched on from off has the
+plain echo window. A scene run on a room whose lamps are all off is sent transition 0; otherwise nothing is sent,
+as before.
+
+### A lamp's minimum is a floor, and a soft start from off
+
+AdaptiveLightingConfig.Lamps maps a leaf entity id to that lamp's own settings; MinimumPct, 1 to 100, is the
+lowest level it is sent while on. Every on-command with a positive level is raised to it, Test and the figure
+beside Test included; an off or a 0 is never raised, and a person's own change below it is left alone. A lamp
+with a minimum beneath a group entry is commanded on its own. From off, the minimum goes out at once with no fade
+and the target follows CommandFanOut.SoftStartGap later with the room's fade; a target at or below the minimum
+is one command. The second step is dropped by any newer command to that lamp, a scene, or a hand at the switch in
+the room, and is not gated on the lamp's state, because the first step's echo can arrive after the gap. Scenes
+are not floored: their levels are the scene's own.
+
 ### A level belongs to one light, never to a group
 
 `AreaConfig.LightLevels` keys a light's own period rows on the leaf entity id. A group is only a way of
@@ -2762,6 +2784,7 @@ document settles on what both surfaces already show.
 | 1000 lx | default darkness threshold | a shaded outdoor sensor measures 1000–3706 lx by day; 40 lx leaves rooms reading "not dark" all day |
 | geometric mean | multi-sensor lux | brightness is perceived logarithmically |
 | echo window + transition | manual-override detection | a 30 s fade otherwise reads as a person at the switch |
+| 1 s | `CommandFanOut.SoftStartGap` | not measured: long enough for a Zigbee lamp to take the step at the minimum before the fade arrives, short enough to read as one switch-on |
 | 23 | per-room settings count | the re-setup warning counts against it |
 | 3 | names before "and N others" | naming three beats spending a clause to avoid printing one word |
 | 2 % | `LightTolerance.BrightnessPct` | HA reports brightness as a 0–255 integer against the engine's per cent, so a round trip lands ~1 % off; 2 % is wider than that and narrower than an eye |

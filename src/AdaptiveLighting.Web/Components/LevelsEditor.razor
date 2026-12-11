@@ -238,6 +238,7 @@
 	   to the bottom. Closed, it costs one line. *@
 	<LightLevelsEditor Periods="@Periods"
 					   Room="@Room"
+					   Document="@Document"
 					   Resolved="@Resolved"
 					   NoColourTemperature="@NoColourTemperature"
 					   NoBrightness="@NoBrightness"
@@ -264,6 +265,10 @@
 	/// <summary>The room being edited, in place.</summary>
 	[Parameter, EditorRequired]
 	public AreaConfig Room { get; set; } = new();
+
+	/// <summary>The document the room was read from, whose lamp minimums are edited in place.</summary>
+	[Parameter]
+	public AdaptiveLightingConfig? Document { get; set; }
 
 	/// <summary>The house's own settings, which the warmth question follows where the room says nothing.</summary>
 	[Parameter, EditorRequired]

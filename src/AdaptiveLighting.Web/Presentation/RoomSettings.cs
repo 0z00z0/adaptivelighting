@@ -225,12 +225,12 @@ public static class RoomSettings
 				new RoomSetting(
 					nameof(AreaSettings.DayTransitionSeconds),
 					"Fade when it's light out",
-					"How many seconds the lights take to reach a new level while the room is not dark. 1 s is brisk; 0 snaps.",
+					"Seconds to dim or switch off while the room is not dark. A lamp that is off comes straight on.",
 					RoomControl.Number, Unit: "s", Step: 0.5, Min: 0),
 				new RoomSetting(
 					nameof(AreaSettings.NightTransitionSeconds),
 					"Fade when it's dark out",
-					"The same, for a dark room. Longer than the daytime fade, because dark-adapted eyes notice a step. 15 s is easy on them.",
+					"The same, in a dark room. A lamp that is off comes straight on.",
 					RoomControl.Number, Unit: "s", Step: 0.5, Min: 0)
 			]),
 

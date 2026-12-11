@@ -12,6 +12,9 @@ against each other.
 
 ## [Unreleased]
 
+- A lamp that is off comes straight on with no fade; dimming and switching off keep the room's fade.
+- Each lamp on the room page takes a minimum level: never sent lower while on, and from off it starts there at once and fades up.
+
 ## [2026.10.8] - 2026-11-09
 
 - A settings save no longer extends the stay-on time of lit rooms or lifts a dimming room back to full; rooms rebuilt by a save read "Configuration updated", and the room event carries a new `after_save` field.

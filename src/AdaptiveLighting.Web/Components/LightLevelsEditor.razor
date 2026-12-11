@@ -44,6 +44,7 @@
 										</summary>
 
 										<div class="llv-body">
+											@MinimumField(light)
 											@Table(light)
 										</div>
 									</details>
@@ -51,6 +52,7 @@
 							}
 							else
 							{
+								@MinimumField(current.EntityId)
 								@Table(current.EntityId)
 							}
 						</div>
@@ -87,6 +89,10 @@
 	/// <summary>The room being edited, in place.</summary>
 	[Parameter, EditorRequired]
 	public AreaConfig Room { get; set; } = new();
+
+	/// <summary>The document the room was read from, whose lamp minimums are edited in place; <c>null</c> hides the field.</summary>
+	[Parameter]
+	public AdaptiveLightingConfig? Document { get; set; }
 
 	/// <summary>What the engine makes of the room, which settles what a group is and what is inside one.</summary>
 	[Parameter]
@@ -167,7 +173,46 @@
 
 	private bool Applies => LightLevels.Applies(Resolved);
 
-	private bool Open => _open ?? LightLevels.InUse(Room);
+	private bool Open => _open ?? (LightLevels.InUse(Room) || HasMinimum());
+
+	private bool HasMinimum() =>
+		Document?.Lamps is { Count: > 0 } lamps
+		&& Resolved?.LeavesOfEntry.Values.Any(leaves => leaves.Any(lamps.ContainsKey)) == true;
+
+	private string? MinimumText(string entityId) =>
+		Document?.Lamps?.GetValueOrDefault(entityId)?.MinimumPct?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+	// Out of range is kept and refused by the validator, so the save says why.
+	private Task SetMinimum(string entityId, string? text)
+	{
+		if (Document is null)
+			return Task.CompletedTask;
+
+		Document.Lamps ??= new(StringComparer.OrdinalIgnoreCase);
+
+		if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double minimum))
+			Document.Lamps[entityId] = new LampConfig { MinimumPct = minimum };
+		else
+			Document.Lamps.Remove(entityId);
+
+		return Changed.InvokeAsync();
+	}
+
+	private RenderFragment MinimumField(string entityId) => @<div class="llv-min">
+		@if (Document is not null && !NoBrightness)
+		{
+			<span class="llv-min-label">Minimum level</span>
+			<input class="cell num" type="number" min="1" max="100" step="1"
+				   aria-label="@($"Minimum level of {Name(entityId)}")"
+				   value="@MinimumText(entityId)"
+				   @onchange="args => SetMinimum(entityId, args.Value as string)" />
+			<span class="unit">%</span>
+			<InfoPopover Label="Minimum level">
+				The lowest level this lamp is sent while on. Switched on from off, it starts here at once and fades to
+				the room's level. Empty: no minimum.
+			</InfoPopover>
+		}
+	</div>;
 
 	// The label carries the warning, because a disabled control whose reason lives only in a tooltip is a control
 	// nobody can find out about on a phone.
