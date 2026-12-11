@@ -186,6 +186,10 @@ public sealed record AreaSnapshotEvent
 	[JsonPropertyName("changed_at")]
 	public DateTimeOffset? ChangedAt { get; init; }
 
+	/// <summary>The room's light groups, or <c>null</c> for a room with none.</summary>
+	[JsonPropertyName("groups")]
+	public List<LightGroupEvent>? Groups { get; init; }
+
 	/// <summary>
 	///     Rebuilds an <see cref="AreaSnapshot"/>, or <c>null</c> when the payload names no area. An unparseable
 	///     enum name degrades to its zero value; nothing throws.
@@ -242,8 +246,32 @@ public sealed record AreaSnapshotEvent
 				: null,
 			ActiveModeName: ActiveModeName,
 			RoomId: RoomId,
-			AfterSave: AfterSave);
+			AfterSave: AfterSave,
+			Groups: Groups is { Count: > 0 } groups
+				? [.. groups.Where(group => group.Id is { Length: > 0 }).Select(group => new LightGroupSnapshot(
+					group.Id!,
+					group.Name ?? group.Id!,
+					Enum.TryParse(group.State, out AreaState groupState) ? groupState : default,
+					group.IsLit,
+					null))]
+				: null);
 	}
+}
+
+/// <summary>One entry of <see cref="AreaSnapshotEvent.Groups"/>, in the publisher's own names.</summary>
+public sealed record LightGroupEvent
+{
+	[JsonPropertyName("id")]
+	public string? Id { get; init; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; init; }
+
+	[JsonPropertyName("state")]
+	public string? State { get; init; }
+
+	[JsonPropertyName("is_lit")]
+	public bool IsLit { get; init; }
 }
 
 /// <summary>One entry of <see cref="AreaSnapshotEvent.MotionSensorsLowBattery"/>, in the publisher's own names.</summary>

@@ -60,6 +60,16 @@ else
 
 	<RoomSensorsFold Model="@_model" Open="@IsOpen(SensorsId)" OpenChanged="@(open => SetOpen(SensorsId, open))" />
 
+	<Fold Id="@GroupsId" Title="Light groups" Summary="@GroupsSummary" Open="@IsOpen(GroupsId)" OpenChanged="@(open => SetOpen(GroupsId, open))">
+		<p class="lede info-line">
+			Own sensors per group
+			<Info Label="Light groups">Lamps in a group light only by the group's own sensors. The rest of the room follows the room's sensors.</Info>
+		</p>
+		<LightGroupsEditor Model="@_model">
+			<Explain><Info Label="Can't save" Severity="InfoSeverity.Bad">@context</Info></Explain>
+		</LightGroupsEditor>
+	</Fold>
+
 	<RoomSettingsFold Id="@DarknessId" Model="@_model" Group="@DarknessGroup" Edited="@StateHasChanged" Open="@IsOpen(DarknessId)" OpenChanged="@(open => SetOpen(DarknessId, open))" />
 
 	<RoomCurveFold Id="@CurveId" Model="@_model" Group="@CurveGroup" Edited="@StateHasChanged" Open="@IsOpen(CurveId)" OpenChanged="@(open => SetOpen(CurveId, open))" ExactOpen="@IsOpen(CurveExactId)" ExactOpenChanged="@(open => SetOpen(CurveExactId, open))" />
@@ -77,6 +87,7 @@ else
 	private const string LevelsId = "levels";
 	private const string MovementId = "movement";
 	private const string SensorsId = "sensors";
+	private const string GroupsId = "groups";
 	private const string DarknessId = "darkness";
 	private const string CurveId = "curve";
 	private const string CurveExactId = "curve-exact";
@@ -121,6 +132,13 @@ else
 	private AllSettingsPanel.Group CurveGroup => _model.SettingsInput.Groups[2];
 	private AllSettingsPanel.Group BehaviourGroup => _model.SettingsInput.Groups[3];
 
+	private string? GroupsSummary => _model.LightGroups.Count switch
+	{
+		0 => null,
+		1 => "1 group",
+		int count => $"{count} groups"
+	};
+
 	private bool IsOpen(string id) => _open.Contains(id);
 
 	private void SetOpen(string id, bool open)
@@ -138,6 +156,7 @@ else
 			: Array.Empty<SectionIndex.Item>(),
 		new(MovementId, MovementGroup.Source.Title, MovementGroup.OwnCount > 0 ? MovementGroup.OwnCount : null),
 		new(SensorsId, "Lights and sensors"),
+		new(GroupsId, "Light groups", _model.LightGroups.Count > 0 ? _model.LightGroups.Count : null),
 		new(DarknessId, DarknessGroup.Source.Title, DarknessGroup.OwnCount > 0 ? DarknessGroup.OwnCount : null),
 		new(CurveId, CurveGroup.Source.Title, CurveGroup.OwnCount > 0 ? CurveGroup.OwnCount : null),
 		new(BehaviourId, BehaviourGroup.Source.Title, BehaviourGroup.OwnCount > 0 ? BehaviourGroup.OwnCount : null),

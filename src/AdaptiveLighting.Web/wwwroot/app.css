@@ -5065,3 +5065,20 @@ h1[tabindex="-1"]:focus {
 }
 
 /* ===== end the settings-row text ladder ===== */
+
+/* ===== light groups ===== */
+.lgroups { display: flex; flex-direction: column; gap: var(--space-3); padding: 0.2rem 1.15rem 0.9rem; }
+.lgroups-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--rule); }
+.lgroups-name { font-weight: 600; }
+.lgroups-state, .lgroups-count, .lgroups-note { color: var(--muted); font-size: var(--text-sm); }
+.lgroups-state.lgroups-lit { color: var(--ok); }
+.lgroups-orphan { color: var(--warn); font-size: var(--text-sm); display: inline-flex; align-items: center; gap: var(--space-2); }
+.lgroups-acts { display: flex; gap: var(--space-2); margin-left: auto; }
+.lgroups-edit .lgroups-acts { margin-left: 0; }
+.lgroups-edit { display: flex; flex-direction: column; gap: var(--space-3); }
+.lgroups-field { display: flex; flex-direction: column; gap: var(--space-2); max-width: 320px; }
+.lgroups-pick { border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.lgroups-pick label { display: flex; align-items: center; gap: var(--space-2); }
+.lgroups-taken { color: var(--muted); }
+.lgroups-refusal { color: var(--bad); display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+/* ===== end light groups ===== */

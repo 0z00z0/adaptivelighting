@@ -398,4 +398,29 @@ public sealed class HaStatePublisherTests
 		Assert.IsNull(rebuilt!.RoomId);
 		Assert.AreEqual("living_room", rebuilt.RoomKey);
 	}
+
+	// The page reads a group's lit state from this round trip; losing it paints a lit corner as off.
+	[TestMethod]
+	public void Light_Groups_Survive_The_Round_Trip()
+	{
+		FakeHaContext ha = new();
+		HaStatePublisher publisher = new(ha, NullLogger.Instance);
+
+		publisher.Publish(new AreaSnapshot(
+			"Living room", AreaState.AutoVacant, TransitionReason.Motion, ModeKind.Normal,
+			KillSwitchActive: false, IsDark: true, PeriodName: null, BrightnessPct: null, ColorTempKelvin: null,
+			Timestamp: DateTimeOffset.UnixEpoch, LastCommandAt: null, LastMotionAt: null, NextChangeAt: null,
+			NextChangeFrom: null,
+			Groups: [
+				new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null),
+				new LightGroupSnapshot("group_002", "Door", AreaState.AutoVacant, false, null)]));
+
+		string json = JsonSerializer.Serialize(ha.SentEvents.Single().Data);
+		AreaSnapshot? rebuilt = JsonSerializer.Deserialize<AreaSnapshotEvent>(json)!.ToSnapshot();
+
+		Assert.IsNotNull(rebuilt?.Groups);
+		Assert.AreEqual(2, rebuilt.Groups.Count);
+		Assert.AreEqual(new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null), rebuilt.Groups[0]);
+		Assert.AreEqual(new LightGroupSnapshot("group_002", "Door", AreaState.AutoVacant, false, null), rebuilt.Groups[1]);
+	}
 }

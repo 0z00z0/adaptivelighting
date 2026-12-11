@@ -16,8 +16,9 @@ public readonly record struct RoomLamp(bool IsLit, int? BrightnessPct, int? Kelv
 	/// <summary>Reads a room's lamp state off its snapshot. No snapshot means off, never unpainted.</summary>
 	public static RoomLamp Of(AreaSnapshot? snapshot)
 	{
+		// IsLit speaks for the ungrouped lamps only; a lit group still lights the room, at levels the event does not carry.
 		if (snapshot is not { IsLit: true } lit)
-			return Off;
+			return snapshot?.Groups?.Any(group => group.IsLit) is true ? new RoomLamp(true, null, null, false) : Off;
 
 		return new RoomLamp(
 			true,

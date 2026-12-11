@@ -338,6 +338,119 @@ public sealed class RoomPageModelTests
 	private static AreaConfig Room(AdaptiveLightingConfig document) =>
 		document.Areas.Single(area => string.Equals(area.AreaId, AreaId, StringComparison.Ordinal));
 
+	// ===================== light groups =====================
+
+	private const string Reading = "light.stue_reading";
+	private const string Ceiling = "light.stue_ceiling";
+	private const string Pair = "light.stue_pair";
+	private const string DoorMotion = "binary_sensor.stue_door";
+	private const string ChairMotion = "binary_sensor.stue_chair";
+
+	[TestMethod]
+	public async Task A_Group_Made_On_The_Page_Is_Saved_With_An_Id_A_Rename_Keeps()
+	{
+		RoomPageModel model = OpenGroupRoom([Reading, Ceiling], out LightingEngineHost host);
+
+		model.NewGroup();
+		model.RenameDraft("Reading");
+		model.SetDraftLamp(Reading, true);
+		model.SetDraftSensor(ChairMotion, true);
+		await model.SaveGroup();
+		await WaitUntil(() => !model.Dirty);
+
+		LightGroupConfig saved = Room(host.Store.Load()).Groups!.Single();
+		Assert.AreEqual("group_001", saved.Id);
+		Assert.AreEqual("Reading", saved.Name);
+		CollectionAssert.AreEqual(new[] { Reading }, saved.Lights);
+		CollectionAssert.AreEqual(new[] { ChairMotion }, saved.MotionSensors);
+
+		model.EditGroup(0);
+		model.RenameDraft("Chair");
+		await model.SaveGroup();
+		await WaitUntil(() => !model.Dirty);
+
+		LightGroupConfig renamed = Room(host.Store.Load()).Groups!.Single();
+		Assert.AreEqual("group_001", renamed.Id, "a rename must keep the issued id");
+		Assert.AreEqual("Chair", renamed.Name);
+
+		model.Dispose();
+	}
+
+	[TestMethod]
+	public void A_Group_Without_A_Lamp_Or_A_Sensor_Is_Not_Offered_For_Saving()
+	{
+		RoomPageModel model = OpenGroupRoom([Reading, Ceiling], out _);
+
+		model.NewGroup();
+		model.RenameDraft("Reading");
+		model.SetDraftLamp(Reading, true);
+		Assert.IsFalse(model.CanSaveGroup, "no sensor");
+
+		model.SetDraftLamp(Reading, false);
+		model.SetDraftSensor(ChairMotion, true);
+		Assert.IsFalse(model.CanSaveGroup, "no lamp");
+
+		model.SetDraftLamp(Reading, true);
+		Assert.IsTrue(model.CanSaveGroup, "control: lamp and sensor together are saveable");
+
+		model.Dispose();
+	}
+
+	// Saving past this would leave the room not running: the pair would light the reading lamp on room movement.
+	[TestMethod]
+	public void A_Bulb_Left_With_The_Room_Through_A_Light_Group_Is_Refused_Before_Saving()
+	{
+		_ha.SetState(Pair, "off", new() { ["entity_id"] = new[] { Reading, Ceiling } });
+		RoomPageModel model = OpenGroupRoom([Pair, Reading], out _);
+
+		model.NewGroup();
+		model.RenameDraft("Reading");
+		model.SetDraftLamp(Reading, true);
+		model.SetDraftSensor(ChairMotion, true);
+
+		Assert.IsNotNull(model.GroupRefusal);
+		Assert.IsFalse(model.CanSaveGroup);
+
+		model.SetDraftLamp(Pair, true);
+		Assert.IsNull(model.GroupRefusal, "control: taking the pair along resolves");
+
+		model.Dispose();
+	}
+
+	private RoomPageModel OpenGroupRoom(List<string> lights, out LightingEngineHost host)
+	{
+		host = new LightingEngineHost(
+			new LightingConfigStore(_path, NullLogger<LightingConfigStore>.Instance),
+			NullLoggerFactory.Instance);
+
+		AdaptiveLightingConfig document = OneRoom();
+		Room(document).Lights = lights;
+		Room(document).MotionSensors = [DoorMotion, ChairMotion];
+		Assert.IsTrue(host.Save(document).Written, "the test document has to reach the disk first");
+
+		FakeAreaRegistry areas = new();
+		areas.Areas[AreaId] = [.. lights, DoorMotion, ChairMotion];
+
+		RoomPageModel model = new(
+			host,
+			new HaCatalog(_ha, new FakeHaRegistry(), NullLoggerFactory.Instance, areas),
+			_cache!,
+			_activity,
+			NullLogger.Instance,
+			work =>
+			{
+				work();
+
+				return Task.CompletedTask;
+			});
+
+		model.Start();
+		model.Show(AreaId);
+		Assert.IsNotNull(model.Resolved, model.PreviewError);
+
+		return model;
+	}
+
 	/// <summary>Builds the model over a real store, a real catalog and a real snapshot cache, and opens the room.</summary>
 	private RoomPageModel OpenRoom(out LightingEngineHost host)
 	{

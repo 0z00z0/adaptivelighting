@@ -1,0 +1,111 @@
+@* The room's light groups and the one open for editing. Each design places it in its own card or fold and
+   hands in its own info icon. *@
+
+<div class="lgroups">
+	@for (int index = 0; index < Model.LightGroups.Count; index++)
+	{
+		int at = index;
+		LightGroupConfig group = Model.LightGroups[at];
+		IReadOnlyList<string> orphans = Model.GroupOrphans(group);
+		bool? lit = Model.GroupIsLit(group);
+
+		<div class="lgroups-row">
+			<span class="lgroups-name">@(group.Name is { Length: > 0 } name ? name : group.Id)</span>
+			@if (lit is { } isLit)
+			{
+				<span class="lgroups-state @(isLit ? "lgroups-lit" : null)">@(isLit ? "lit" : "off")</span>
+			}
+			<span class="lgroups-count">@Count(group.Lights.Count, "lamp") · @Count(group.MotionSensors.Count, "sensor")</span>
+			@if (orphans.Count > 0)
+			{
+				<span class="lgroups-orphan" title="@string.Join(", ", orphans.Select(Model.NameOf))">@orphans.Count not in room</span>
+			}
+			<span class="lgroups-acts">
+				<button type="button" class="btn" @onclick="() => Model.EditGroup(at)">Edit</button>
+				<button type="button" class="btn danger" @onclick="() => Model.DeleteGroup(at)">Delete</button>
+			</span>
+		</div>
+	}
+
+	@if (Model.GroupDraft is { } draft)
+	{
+		<div class="lgroups-edit">
+			<label class="lgroups-field">
+				<span>Name</span>
+				<input type="text" value="@draft.Name" @oninput="args => Model.RenameDraft(args.Value as string)" />
+			</label>
+
+			<fieldset class="lgroups-pick">
+				<legend>Lamps</legend>
+				@foreach (string lamp in Model.GroupLampChoices)
+				{
+					string entityId = lamp;
+					string? takenBy = Model.LampTakenBy(entityId);
+					<label class="@(takenBy is null ? null : "lgroups-taken")">
+						<input type="checkbox"
+							   checked="@draft.Lights.Contains(entityId, StringComparer.OrdinalIgnoreCase)"
+							   disabled="@(takenBy is not null)"
+							   @onchange="args => Model.SetDraftLamp(entityId, args.Value is true)" />
+						@Model.NameOf(entityId)
+						@if (takenBy is not null)
+						{
+							<span class="lgroups-note">in @takenBy</span>
+						}
+					</label>
+				}
+				@foreach (string orphan in Model.DraftOrphans)
+				{
+					string entityId = orphan;
+					<span class="lgroups-orphan">
+						@Model.NameOf(entityId) · not in room
+						<button type="button" class="x chip-remove" title="Remove" aria-label="@($"Remove {Model.NameOf(entityId)}")" @onclick="() => Model.SetDraftLamp(entityId, false)">&times;</button>
+					</span>
+				}
+			</fieldset>
+
+			<fieldset class="lgroups-pick">
+				<legend>Motion sensors</legend>
+				@foreach (string sensor in Model.GroupSensorChoices)
+				{
+					string entityId = sensor;
+					<label>
+						<input type="checkbox"
+							   checked="@draft.MotionSensors.Contains(entityId, StringComparer.OrdinalIgnoreCase)"
+							   @onchange="args => Model.SetDraftSensor(entityId, args.Value is true)" />
+						@Model.NameOf(entityId)
+					</label>
+				}
+			</fieldset>
+
+			@if (Model.GroupRefusal is { } refusal)
+			{
+				<p class="lgroups-refusal">
+					<span>Can't save</span>
+					@Explain(refusal)
+				</p>
+			}
+
+			<div class="lgroups-acts">
+				<button type="button" class="btn primary" disabled="@(!Model.CanSaveGroup)" @onclick="Model.SaveGroup">Save group</button>
+				<button type="button" class="btn" @onclick="Model.CancelGroup">Cancel</button>
+			</div>
+		</div>
+	}
+	else
+	{
+		<div class="lgroups-acts">
+			<button type="button" class="btn" @onclick="Model.NewGroup">New group</button>
+		</div>
+	}
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	/// <summary>The design's own info icon around a refusal sentence.</summary>
+	[Parameter, EditorRequired]
+	public RenderFragment<string> Explain { get; set; } = default!;
+
+	private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+}

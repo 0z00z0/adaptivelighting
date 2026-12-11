@@ -33,4 +33,24 @@ public sealed class RoomLampTests
 		Assert.IsNull(off.Kelvin, "an off room carries no colour temperature");
 		Assert.IsFalse(off.IsHandHeld, "an off room is held by nobody");
 	}
+
+	// The room's own state speaks for its ungrouped lamps only, so a tile reading that alone stays dark.
+	[TestMethod]
+	public void A_Room_Lit_Only_By_A_Light_Group_Counts_As_Lit()
+	{
+		AreaSnapshot dark = new(
+			"Stue", AreaState.AutoVacant, TransitionReason.Motion, ModeKind.Normal,
+			KillSwitchActive: false, IsDark: true, PeriodName: null, BrightnessPct: null, ColorTempKelvin: null,
+			Timestamp: DateTimeOffset.UnixEpoch, LastCommandAt: null, LastMotionAt: null, NextChangeAt: null,
+			NextChangeFrom: null,
+			Groups: [new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null)]);
+
+		Assert.IsTrue(RoomLamp.Of(dark).IsLit, "tile and header");
+		Assert.AreEqual(AreaState.AutoActive, BoardView.DrawnState(dark), "dashboard lane");
+
+		AreaSnapshot allOff = dark with { Groups = [new LightGroupSnapshot("group_001", "Reading", AreaState.AutoVacant, false, null)] };
+
+		Assert.IsFalse(RoomLamp.Of(allOff).IsLit, "control: an unlit group lights nothing");
+		Assert.AreEqual(AreaState.AutoVacant, BoardView.DrawnState(allOff), "control: lane stays quiet");
+	}
 }
