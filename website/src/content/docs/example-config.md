@@ -385,9 +385,8 @@ periods, a `Start` that cannot be parsed, two periods with the same id or the sa
 a period without an id, two rooms on one area, negative timeouts, a warning dim longer than the time the lights stay on, a
 value out of range. Two periods or two rooms may share a name.
 
-Others only cost you one room: an `AreaId` that is not in the registry, an entity id Home Assistant
-does not know, a room that resolves no lights or no motion sensors. That room is skipped, the rest
-keep running, and the message names the field and the real ids.
+Others only cost you one room: an `AreaId` that is not in the registry, or a room that resolves no
+lights. That room is skipped and the rest keep running.
 
-An unknown id in `IgnoreWhenOn` or `KeepLitWhenOn` only warns: the room keeps running, the missing
-entity neither blocks nor holds, and it counts as soon as it appears.
+An entity id Home Assistant does not know only warns: the room keeps running without that entity. A
+room whose only listed lamp is unknown lights nothing.

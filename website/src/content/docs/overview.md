@@ -149,10 +149,9 @@ Each arrow names the setting that drives it.
 
 ## When something is wrong
 
-- **A room that cannot be resolved is skipped and the rest keep running.** The message names the
-  field and the real ids.
-- **An unknown entity in *Don't switch on while* or *Don't switch off while* only warns.** The room
-  runs, and the entity counts once Home Assistant has it.
+- **A room that cannot be resolved is skipped and the rest keep running.** The message says why.
+- **An entity Home Assistant does not know only warns.** The room runs without it, and the message
+  names the field.
 - **A problem with the document itself** stops the engine commanding anything and posts a Home
   Assistant notification listing every problem. The Configuration page keeps working, which is where
   you fix it.

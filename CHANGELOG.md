@@ -12,6 +12,7 @@ against each other.
 
 ## [Unreleased]
 
+- A lamp, motion sensor, lead-in sensor or light-level sensor that Home Assistant does not know is a warning about the room, not a skipped room. The same goes for a light named under *Brightness and warmth*.
 - A lamp whose power is cut at the wall stays in its room when the engine starts or saves, and is lit on the next movement once power is back; a room is no longer reported as having no lamps because its only lamp was unpowered, and it no longer loses its colour temperature or dimming because of it.
 
 ## [2026.12.1] - 2026-12-11

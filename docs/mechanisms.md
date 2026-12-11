@@ -285,17 +285,19 @@ Validation does not write into the document: the built-in kill switch is known o
 reaches the validator through the context, the engine through a constructor argument, and the pages through
 the host. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not on the model.
 
-### A missing holder or blocker warns, and the room runs
+### A missing entity warns, and the room runs
 
-- An id Home Assistant does not know in *Don't switch on while* (`IgnoreWhenOn`) or *Don't switch off while*
-  (`KeepLitWhenOn`) is an area warning, not an area error. A media player that comes and goes is the usual case.
-- At run time an absent, `unavailable` or `unknown` entity is neither on nor off, so it neither holds nor blocks
-  under either polarity: `IsOff` is not `!IsOn`.
-- Both lists are read on every evaluation, so an entity that appears later takes effect without a restart.
-- Every message names the field by its label on the room page; the settings notice links to the room.
-- An area error is words only. The host logs it and the pages show it; whether a room runs is
-  `AreaEntityResolver.TryResolve`'s answer. Measured 2026-12-11: a room whose only lamp is an unknown id is
-  reported as skipped and still resolves.
+- An id Home Assistant does not know in any entity field of a room is an area warning, not an area error: the
+  resolver takes the ids as written. Every message names the field by its label on the room page; the settings
+  notice links to the room.
+- A room whose only listed lamp is unknown runs and lights nothing. The pages show the warning and the lamp.
+- Unknown lamps and motion sensors listed by hand still replace what discovery would find.
+- A room whose listed light-level sensor reports nothing counts as dark under `Lux` and `Either`.
+- In *Don't switch on while* and *Don't switch off while*, an absent, `unavailable` or `unknown` entity is
+  neither on nor off, so it neither holds nor blocks under either polarity: `IsOff` is not `!IsOn`. Both lists
+  are read on every evaluation, so an entity that appears later takes effect without a restart.
+- An area error is words only. Whether a room runs is `AreaEntityResolver.TryResolve`'s answer. An area that
+  yields no lamps has no area error: the Home Assistant notification and the room page carry the resolver's reason.
 
 ### A retired key parses but no longer behaves
 
