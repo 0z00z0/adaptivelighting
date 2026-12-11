@@ -1283,7 +1283,7 @@ public sealed class ModeMonitorTests
 	// Something outside the engine sets the select back after every write. Each flip is a state change the engine
 	// answers with another write, so unbounded this runs at Home Assistant's round-trip speed.
 	[TestMethod]
-	public void PeriodSelect_SetBackAfterEveryWrite_StopsAfterAFewWrites_WarnsOnce_AndTriesAgainLater()
+	public void PeriodSelect_SetBackAfterEveryWrite_StopsAfterAFewWrites_WarnsOnce_ReportsThePause_AndTriesAgainLater()
 	{
 		RecordingLogger logger = new();
 		Queue<string> echoes = new();
@@ -1316,6 +1316,8 @@ public sealed class ModeMonitorTests
 		Pump();
 
 		Assert.AreEqual(3, PeriodSelectCalls(rig.Ha, "Kveld"), "three writes, then it stops asking");
+		Assert.IsTrue(SelectWrites.IsPaused(PeriodSelect, rig.Scheduler.Now), "the page reads the pause from here");
+		Assert.IsFalse(SelectWrites.IsPaused("input_select.another_select", rig.Scheduler.Now), "only the select that looped");
 		Assert.AreEqual(1, logger.Warnings.Count, "one warning for the whole burst");
 		StringAssert.Contains(logger.Warnings[0], PeriodSelect);
 		StringAssert.Contains(logger.Warnings[0], "'Morgen'");
@@ -1324,6 +1326,7 @@ public sealed class ModeMonitorTests
 		Advance(rig, TimeSpan.FromMinutes(4));
 		Pump();
 		Assert.AreEqual(3, PeriodSelectCalls(rig.Ha, "Kveld"), "the ticks inside the pause write nothing");
+		Assert.IsTrue(SelectWrites.IsPaused(PeriodSelect, rig.Scheduler.Now), "still paused inside the five minutes");
 
 		Advance(rig, TimeSpan.FromMinutes(1));   // the tick at the end of the pause
 		Pump();

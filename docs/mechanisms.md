@@ -1143,6 +1143,14 @@ single hand change is still put right at once, and a select that never echoes, r
 the limit only with a tick under 5 s. Both mirrors share the bound, so a loop costs at most three writes and
 one warning per 5 minutes.
 
+The pause also shows on the house page. `SelectMirror` records when it ends in `SelectWrites`, beside the last
+option written, and `HousePageModel.PeriodSelectPausedNote` and `HouseModePausedNote` read it against the clock
+when the page draws. While it holds, `SelectAuthorityPanel` puts a yellow (i) beside the select's label in both
+designs, and its panel names the select and says lighting waits and tries again later. The page draws no fixed
+text, and an open page shows a pause that began after it drew only on its next draw. Like the rest of
+`SelectWrites`, the record is process memory: a restart forgets a pause, and the first burst after it sets a
+new one.
+
 ### Manual-override detection, and why a flat bulb looks like a person
 
 `IHaContext.CallService` is fire-and-forget and returns no context id, so nothing can compare context ids.
