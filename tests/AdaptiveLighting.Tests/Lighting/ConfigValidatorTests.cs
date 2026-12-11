@@ -719,17 +719,36 @@ public sealed class ConfigValidatorTests
 	}
 
 	[TestMethod]
-	public void An_Unknown_Entity_Costs_The_Area_And_Not_The_House()
+	[DataRow("Lights")]
+	[DataRow("Motion sensors")]
+	[DataRow("Light dimly when these see movement")]
+	[DataRow("Light-level sensor")]
+	public void An_Unknown_Lamp_Or_Sensor_Warns_And_Never_Costs_The_Room(string field)
 	{
+		AreaConfig room = new() { Name = "Z", AreaId = "stue" };
+
+		switch (field)
+		{
+			case "Lights": room.Lights = ["light.ghost"]; break;
+			case "Motion sensors": room.MotionSensors = ["light.ghost"]; break;
+			case "Light dimly when these see movement": room.LeadInSensors = ["light.ghost"]; break;
+			default: room.LuxSensor = "light.ghost"; break;
+		}
+
 		AdaptiveLightingConfig config = Minimal();
-		config.Areas = [new() { Name = "Z", AreaId = "stue", Lights = ["light.ghost"] }];
+		config.Areas = [room];
 
 		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["light.real"], KnownAreaIds = ["stue"] });
 
 		Assert.IsTrue(result.IsValid);
-		Assert.AreEqual(1, result.AreaErrors.Count, "a missing lamp still costs the room");
-		StringAssert.Contains(result.AreaErrors[0].Message, "Lights", "and the message names the field it is in");
-		StringAssert.Contains(result.AreaErrors[0].Message, "light.ghost");
+		Assert.AreEqual(0, result.AreaErrors.Count, "the room runs, so it must not be reported as skipped");
+
+		AreaWarning warning = result.AreaWarnings.Single();
+		Assert.AreEqual("Z", warning.AreaName);
+		Assert.AreEqual("stue", warning.AreaId, "the page links to the room by this");
+		StringAssert.Contains(warning.Message, $"“{field}”");
+		StringAssert.Contains(warning.Message, "light.ghost");
+		StringAssert.Contains(warning.Message, "Remove");
 	}
 
 	[TestMethod]

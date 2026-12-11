@@ -261,7 +261,7 @@ public sealed class PerLightConfigTests
 	}
 
 	[TestMethod]
-	public void A_Light_Home_Assistant_Does_Not_Know_Is_The_Same_Area_Error_Every_Other_Unknown_Id_Gets()
+	public void A_Light_Home_Assistant_Does_Not_Know_Is_The_Same_Warning_Every_Other_Unknown_Id_Gets()
 	{
 		ValidationResult result = Check(
 			Document(Room(new LightLevelOverride
@@ -271,11 +271,11 @@ public sealed class PerLightConfigTests
 			})),
 			"light.stue_leselampe");
 
+		Assert.AreEqual(0, result.AreaErrors.Count, "a light renamed in HA never costs the room");
 		Assert.IsTrue(
-			result.AreaErrors.Any(error =>
-				error.Message.Contains("light.gone", StringComparison.Ordinal)
-				&& error.Message.Contains("Home Assistant does not know", StringComparison.Ordinal)),
-			"an area error and not a document one: a light renamed in HA costs that room, never the house");
+			result.AreaWarnings.Any(warning =>
+				warning.Message.Contains("“Brightness and warmth”", StringComparison.Ordinal)
+				&& warning.Message.Contains("light.gone", StringComparison.Ordinal)));
 	}
 
 	[TestMethod]

@@ -655,7 +655,7 @@ public sealed class LightingEngineHost : IDisposable
 			_logger.LogError("Area {Area} will not resolve: {Error}", areaError.AreaName, areaError.Message);
 
 		foreach (AreaWarning areaWarning in validation.AreaWarnings)
-			_logger.LogWarning("Area {Area} runs, but {Warning}", areaWarning.AreaName, areaWarning.Message);
+			_logger.LogWarning("Area {Area}: {Warning}", areaWarning.AreaName, areaWarning.Message);
 
 		if (!validation.IsValid)
 		{

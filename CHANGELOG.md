@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- A lamp, motion sensor, lead-in sensor or light-level sensor that Home Assistant does not know is a warning about the room, not a skipped room. The same goes for a light named under *Brightness and warmth*.
+
 ## [2026.12.1] - 2026-12-11
 
 - An entity Home Assistant does not know in *Don't switch on while* or *Don't switch off while* is a warning, not a skipped room: it neither holds nor blocks, and counts once it appears. Each such message, and each skipped-room message, names the field, with a link to the room.
