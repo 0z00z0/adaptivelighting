@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-11
+
 - An entity Home Assistant does not know in *Don't switch on while* or *Don't switch off while* is a warning, not a skipped room: it neither holds nor blocks, and counts once it appears. Each such message, and each skipped-room message, names the field, with a link to the room.
 
 ## [2026.12.0] - 2026-12-11
