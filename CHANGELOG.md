@@ -15,6 +15,9 @@ against each other.
 - "Waiting for Home Assistant" on the house page clears by itself once Home Assistant is back; an open house or room page re-reads its pickers on reconnect, in both designs, without a reload.
 - The house page says "Home Assistant is starting" while Home Assistant answers but has not finished starting.
 - The connection to Home Assistant is tried every 5 s, each attempt given up after 15 s, instead of NetDaemon's wait that grows to 80 s; an outage logs one line, not one per attempt. A house gets this from `AddAdaptiveLighting`, which must come after `UseNetDaemonRuntime`.
+- The house-mode page no longer says the dropdown has drifted on a correctly set-up house. An option the dropdown offers with no row of its own counts as Normal; only a row the dropdown no longer offers is drift.
+- A house a person put on Sleep, Away or Guest stays there through a quiet spell. The no-movement rule switches the house only while it is on Normal.
+- The sun entity setting is gone from the house page in both designs; the house always reads `sun.sun`. A `SunEntity` key in an old file loads without a warning and the next save drops it.
 
 ## [2026.12.2] - 2026-12-11
 
