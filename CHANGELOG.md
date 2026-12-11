@@ -12,6 +12,10 @@ against each other.
 
 ## [Unreleased]
 
+- The house-mode page no longer says the dropdown has drifted on a correctly set-up house. An option the dropdown offers with no row of its own counts as Normal; only a row the dropdown no longer offers is drift.
+- A house a person put on Sleep, Away or Guest stays there through a quiet spell. The no-movement rule switches the house only while it is on Normal.
+- The sun entity setting is gone from the house page in both designs; the house always reads `sun.sun`. A `SunEntity` key in an old file loads without a warning and the next save drops it.
+
 ## [2026.12.2] - 2026-12-11
 
 - A lamp, motion sensor, lead-in sensor or light-level sensor that Home Assistant does not know is a warning about the room, not a skipped room. The same goes for a light named under *Brightness and warmth*.

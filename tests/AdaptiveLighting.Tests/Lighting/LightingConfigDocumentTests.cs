@@ -26,8 +26,7 @@ public sealed class LightingConfigDocumentTests
 			ExcludeLabel = "no-touch",
 			MotionLabel = "is-motion",
 			MotionDeviceClasses = ["motion", "vibration"],
-			IlluminanceDeviceClass = "illuminance",
-			SunEntity = "sun.house"
+			IlluminanceDeviceClass = "illuminance"
 		},
 		Defaults = new AreaSettings
 		{
@@ -117,7 +116,6 @@ public sealed class LightingConfigDocumentTests
 		Assert.AreEqual(expected.MotionLabel, actual.MotionLabel);
 		CollectionAssert.AreEqual(expected.MotionDeviceClasses, actual.MotionDeviceClasses);
 		Assert.AreEqual(expected.IlluminanceDeviceClass, actual.IlluminanceDeviceClass);
-		Assert.AreEqual(expected.SunEntity, actual.SunEntity);
 	}
 
 	[TestMethod]
@@ -868,9 +866,9 @@ public sealed class LightingConfigDocumentTests
 		Assert.AreEqual(read.RetiredKeys.Single(), logger.Warnings.Single());
 	}
 
-	/// <summary>The sun entity is the house's now: a room or Defaults still naming one is told it does nothing.</summary>
+	/// <summary>The house always reads sun.sun: an old file naming a sun entity anywhere still loads, and a save drops it.</summary>
 	[TestMethod]
-	public void A_Room_Or_Defaults_Still_Naming_A_Sun_Entity_Loads_With_A_Retired_Key_Warning()
+	public void An_Old_Sun_Entity_Key_Loads_Quietly_And_The_Next_Save_Drops_It()
 	{
 		const string yaml = """
 			AdaptiveLighting.Configuration.AdaptiveLightingConfig:
@@ -891,30 +889,10 @@ public sealed class LightingConfigDocumentTests
 
 		DocumentReadResult read = LightingConfigDocument.Deserialize(yaml, logger);
 
-		Assert.AreEqual("sun.sun", read.Config.Global.SunEntity, "the house's own sun entity is still read");
-		StringAssert.Contains(read.RetiredKeys.Single(), "SunEntity");
-		Assert.IsTrue(logger.Warnings.Contains(read.RetiredKeys.Single(), StringComparer.Ordinal),
-			"the log carries the same sentence the browser gets");
-	}
-
-	/// <summary>The control: the same name under Global is a live setting and must say nothing.</summary>
-	[TestMethod]
-	public void The_Houses_Own_Sun_Entity_Is_Not_Reported_As_Retired()
-	{
-		const string yaml = """
-			AdaptiveLighting.Configuration.AdaptiveLightingConfig:
-			  Global:
-			    SunEntity: sun.house
-			  Periods:
-			    - Id: day
-			      Name: day
-			      Start: "09:00"
-			""";
-
-		DocumentReadResult read = LightingConfigDocument.Deserialize(yaml);
-
-		Assert.AreEqual("sun.house", read.Config.Global.SunEntity);
+		Assert.AreEqual("stue", read.Config.Areas.Single().AreaId, "the rest of the document loads as before");
 		Assert.AreEqual(0, read.RetiredKeys.Count);
+		Assert.AreEqual(0, logger.Warnings.Count);
+		Assert.IsFalse(LightingConfigDocument.Serialize(read.Config).Contains("SunEntity", StringComparison.Ordinal));
 	}
 
 	[TestMethod]

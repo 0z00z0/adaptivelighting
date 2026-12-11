@@ -43,38 +43,30 @@ public sealed class HouseModeSyncTests
 		Assert.IsTrue(HouseModeSync.Compare(Cabin(), [" normal ", "BORTE", "Sover"]).Matches);
 	}
 
+	/// <summary>The save drops plain Normal rows, so an offered option with no row is a correctly set-up house.</summary>
 	[TestMethod]
-	public void A_Difference_Names_What_The_Helper_Gained_And_What_It_Lost()
+	public void An_Offered_Option_With_No_Row_Counts_As_Normal_And_Is_Not_Drift()
+	{
+		HouseModeOptionsDiff diff = HouseModeSync.Compare(Cabin(), ["Normal", "Borte", "Sover", "Ferie"]);
+
+		Assert.IsTrue(diff.Matches);
+		Assert.IsFalse(diff.Differs);
+		Assert.IsNull(HouseModeSync.Drift(diff));
+	}
+
+	[TestMethod]
+	public void A_Stored_Row_The_Helper_No_Longer_Offers_Is_Drift()
 	{
 		HouseModeOptionsDiff diff = HouseModeSync.Compare(Cabin(), ["Normal", "Borte", "Ferie"]);
 
 		Assert.IsTrue(diff.Differs);
 		Assert.IsFalse(diff.Matches);
-		CollectionAssert.AreEqual(new[] { "Ferie" }, diff.Added.ToArray());
 		CollectionAssert.AreEqual(new[] { "Sover" }, diff.Dropped.ToArray());
 
 		string? drift = HouseModeSync.Drift(diff);
 
-		StringAssert.Contains(drift, "Ferie", StringComparison.Ordinal);
-		StringAssert.Contains(drift, "Sover", StringComparison.Ordinal);
-	}
-
-	[TestMethod]
-	public void The_Drift_Sentence_Says_Which_Way_The_Lists_Parted()
-	{
-		string? gained = HouseModeSync.Drift(HouseModeSync.Compare(Cabin(), ["Normal", "Borte", "Sover", "Ferie"]));
-		string? lost = HouseModeSync.Drift(HouseModeSync.Compare(Cabin(), ["Normal", "Borte"]));
-		string? both = HouseModeSync.Drift(HouseModeSync.Compare(Cabin(), ["Normal", "Ferie"]));
-
-		Assert.AreNotEqual(gained, lost);
-		Assert.AreNotEqual(gained, both);
-		Assert.AreNotEqual(lost, both);
-
-		StringAssert.Contains(gained, "It offers Ferie", StringComparison.Ordinal);
-		Assert.IsFalse(gained!.Contains("no longer offers", StringComparison.Ordinal),
-			"nothing was lost, so nothing is reported lost");
-
-		StringAssert.Contains(lost, "It no longer offers Sover", StringComparison.Ordinal);
+		StringAssert.Contains(drift, "It no longer offers Sover", StringComparison.Ordinal);
+		Assert.IsFalse(drift!.Contains("Ferie", StringComparison.Ordinal), "an option with no row is Normal, not news");
 	}
 
 	/// <summary>The copy describes, it never proposes: wording that implies a control sends a person looking for one that does not exist.</summary>
@@ -83,8 +75,7 @@ public sealed class HouseModeSyncTests
 	{
 		foreach (string[] live in new[]
 		{
-			new[] { "Normal", "Borte", "Sover", "Ferie" },
-			["Normal", "Borte"],
+			new[] { "Normal", "Borte" },
 			["Normal", "Ferie"]
 		})
 		{
