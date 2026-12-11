@@ -17,6 +17,7 @@ against each other.
 - A room can hold light groups, set in the settings file: lamps lit, held and switched off by sensors of their own, and the room event names the lit ones in a new `lit_groups` field.
 - Light groups are made, renamed and deleted on the room page in both designs, with each group's lamps, sensors, lit state and lamps no longer in the room; a room lit only by a group counts as lit on the dashboard.
 - Setting rooms up again keeps their light groups, and asks in a dialog listing what is reset and what is not changed; the same list sits behind the (i) beside each set-up-again button.
+- Lamplight's settings page lists the rooms on a Rooms tab of their own, ahead of House.
 
 ## [2026.10.8] - 2026-11-09
 

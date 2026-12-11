@@ -119,12 +119,17 @@ else
 	}
 
 	<nav class="subnav" aria-label="Settings">
-		<a href="settings?section=house" class="@(HouseTabActive ? "cur" : null)" @onclick="() => Model.Show(HouseSection.House)" @onclick:preventDefault="true">House</a>
+		<a href="settings?section=areas" class="@(Model.IsActive(HouseSection.Areas) ? "cur" : null)" @onclick="() => Model.Show(HouseSection.Areas)" @onclick:preventDefault="true">Rooms</a>
+		<a href="settings?section=house" class="@(Model.IsActive(HouseSection.House) ? "cur" : null)" @onclick="() => Model.Show(HouseSection.House)" @onclick:preventDefault="true">House</a>
 		<a href="settings?section=schedule" class="@(Model.IsActive(HouseSection.Schedule) ? "cur" : null)" @onclick="() => Model.Show(HouseSection.Schedule)" @onclick:preventDefault="true">Schedule</a>
 		<a href="settings?section=housemodes" class="@(Model.IsActive(HouseSection.HouseModes) ? "cur" : null)" @onclick="() => Model.Show(HouseSection.HouseModes)" @onclick:preventDefault="true">House modes</a>
 	</nav>
 
-	@if (HouseTabActive)
+	@if (Model.IsActive(HouseSection.Areas))
+	{
+		<RoomsTab Model="@Model" />
+	}
+	else if (Model.IsActive(HouseSection.House))
 	{
 		<HouseOverview Model="@Model" />
 	}
@@ -170,16 +175,16 @@ else
 
 	private HousePageModel Model => _model!;
 
-	// The former "Areas" tab is folded into Lamplight's "House" body, so a link built for it
-	// (the dashboard's hidden-rooms note points at ?section=areas) still lands somewhere.
-	private bool HouseTabActive => Model.IsActive(HouseSection.House) || Model.IsActive(HouseSection.Areas);
-
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
 		_model = new HousePageModel(Engine, Catalog, Location, HomeGeo, Cache, Modes, Logger);
 		_model.Changed += Redraw;
 		_model.Start(SectionQuery);
+
+		// The shared model opens on the rooms; this page opens on the house.
+		if (HousePageModel.Resolve(SectionQuery) is null)
+			_model.Show(HouseSection.House);
 	}
 
 	private async Task ConfirmLeave(LocationChangingContext context)
