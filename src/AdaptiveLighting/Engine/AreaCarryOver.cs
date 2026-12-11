@@ -20,4 +20,7 @@ public sealed record AreaCarryOver(AreaHistory History, AreaHold? Hold)
 
 	// Only a save fills this. A real start has no countdown to continue, so it starts one at the take-over.
 	internal AreaCountdown? Countdown { get; init; }
+
+	/// <summary>What each light group hands on, by group id.</summary>
+	internal IReadOnlyDictionary<string, AreaCarryOver> Groups { get; init; } = new Dictionary<string, AreaCarryOver>();
 }

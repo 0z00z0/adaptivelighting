@@ -86,7 +86,15 @@ public sealed class HaStatePublisher : IStatePublisher
 				mode_forced_by_state = snapshot.Forced?.EntityState,
 				active_mode_name = snapshot.ActiveModeName,
 				room_id = snapshot.RoomId,
-				after_save = snapshot.AfterSave
+				after_save = snapshot.AfterSave,
+				lit_groups = snapshot.Groups?.Where(group => group.IsLit).Select(group => group.Id).ToArray(),
+				groups = snapshot.Groups?.Select(group => new
+				{
+					id = group.Id,
+					name = group.Name,
+					state = group.State.ToString(),
+					is_lit = group.IsLit
+				}).ToArray()
 			});
 		}
 		catch (Exception exception)

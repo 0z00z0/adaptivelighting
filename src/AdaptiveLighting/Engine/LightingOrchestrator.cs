@@ -278,13 +278,14 @@ public sealed class LightingOrchestrator : IDisposable
 
 			// An option resetting on presence with no explicit sensor list resets on any of these. Must be complete
 			// before StartHouseMonitors builds the mode monitor.
-			_motionSensorUnion.UnionWith(resolved.MotionSensors);
+			List<string> roomMotion = [.. resolved.MotionSensors.Concat(resolved.Groups.SelectMany(group => group.MotionSensors)).Distinct(StringComparer.Ordinal)];
+			_motionSensorUnion.UnionWith(roomMotion);
 
 			if (_config.Lamps is { Count: > 0 } lamps)
 				resolved = resolved with { MinimumPct = ResolvedArea.MinimumsOf(lamps) };
 
 			if (areaConfig.AreaId is { Length: > 0 } areaId && areaId.Trim() is { Length: > 0 } trimmed)
-				_motionSensorsByArea[trimmed] = resolved.MotionSensors;
+				_motionSensorsByArea[trimmed] = roomMotion;
 
 			running.Add((resolved, areaConfig.Key));
 			_areas.Add(BuildArea(resolved, areaConfig, resolver));

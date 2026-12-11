@@ -109,6 +109,7 @@ AdaptiveLighting.Configuration.AdaptiveLightingConfig:
     # IdCounters:
     #   Periods: 4
     #   Rooms: 0
+    #   Groups: 1
 
     # Labels — the "Finding lights & sensors" group. Each holds a Home
     # Assistant label id (label_id), never a label's name, and is empty by
@@ -313,6 +314,19 @@ AdaptiveLighting.Configuration.AdaptiveLightingConfig:
       SleepBlocksAutoOn: true
       MotionSensors:
         - binary_sensor.soverom_mmwave_presence
+
+    # 4b. A reading corner the door sensor must not light: the group's own
+    #     sensor lights and holds the reading lamp, and the room's sensors light
+    #     the rest. The id is given once by the app; the name is free.
+    - AreaId: kontor
+      Enabled: true
+      Groups:
+        - Id: group_001
+          Name: Reading corner
+          Lights:
+            - light.kontor_leselampe
+          MotionSensors:
+            - binary_sensor.kontor_lesekrok_motion
 
     # 5. A hallway with no sensor of its own that follows the weather: it gates
     #    on the sun, and shapes the daylight curve for itself rather than taking

@@ -44,7 +44,7 @@ public sealed class AreaController : IDisposable
 	private IReadOnlyList<MotionBattery> _batteries;
 	private readonly Func<IReadOnlyList<MotionBattery>>? _findBatteries;
 
-	private readonly object _gate = new();
+	private readonly object _gate;
 	private readonly CompositeDisposable _subscriptions = [];
 	private readonly SerialDisposable _vacancyTimer = new();
 	private readonly SerialDisposable _preOffTimer = new();
@@ -155,6 +155,13 @@ public sealed class AreaController : IDisposable
 
 	private bool _disposed;
 
+	// One controller per light group, on the group's lamps and sensors. They share this room's _gate, which also
+	// guards the room's calculator they read.
+	private readonly IReadOnlyList<GroupPart> _groups = [];
+
+	// The room publishes nothing for a group's report until its own opening report is out.
+	private bool _started;
+
 	// areaId goes on every snapshot so readers join live state to the document by id, never by name. Without
 	// sunMoved only the periodic tick re-arms the boundaries.
 	public AreaController(
@@ -166,9 +173,31 @@ public sealed class AreaController : IDisposable
 		IObservable<Unit>? sunMoved = null,
 		IReadOnlyDictionary<string, CircadianCalculator>? lightCalculators = null,
 		Func<IReadOnlyList<MotionBattery>>? findBatteries = null)
+		: this(house, area, circadian, roomKey, areaId, sunMoved, lightCalculators, findBatteries, new object())
+	{
+	}
+
+	private AreaController(
+		HouseWiring house,
+		ResolvedArea area,
+		CircadianCalculator circadian,
+		string roomKey,
+		string? areaId,
+		IObservable<Unit>? sunMoved,
+		IReadOnlyDictionary<string, CircadianCalculator>? lightCalculators,
+		Func<IReadOnlyList<MotionBattery>>? findBatteries,
+		object gate)
 	{
 		ArgumentNullException.ThrowIfNull(house);
 		ArgumentNullException.ThrowIfNull(house.LoggerFactory);
+		ArgumentNullException.ThrowIfNull(area);
+
+		_gate = gate;
+		LightGroups = area.Groups;
+
+		ResolvedArea whole = area;
+		if (whole.Groups.Count > 0)
+			area = RoomPart(whole);
 
 		_sunMoved = sunMoved;
 		_findBatteries = findBatteries;
@@ -176,7 +205,7 @@ public sealed class AreaController : IDisposable
 		_openingAfterSave = house.AfterSave;
 
 		IReadOnlyDictionary<string, CircadianCalculator> calculators = lightCalculators is { Count: > 0 } stated
-			? stated
+			? OnlyFor(stated, LeavesOf(area, area.Lights))
 			: new Dictionary<string, CircadianCalculator>(StringComparer.OrdinalIgnoreCase);
 
 		// The record's members are checked at its own construction site, not here.
@@ -245,6 +274,122 @@ public sealed class AreaController : IDisposable
 		_boundary = new BoundaryTimer(_scheduler, () => _targets.NextBoundary(_scheduler.Now), OnTick, _logger);
 		_levelTest = new LevelTest(_scheduler, TimeSpan.FromSeconds(LevelTestSeconds), OnLevelTestElapsed);
 		_blockingEntity = () => FirstThatApplies(_area.IgnoreWhenOn, _area.IgnoreWhenOnInverted);
+
+		List<GroupPart> groups = [];
+
+		// A group with every lamp gone from the room has nothing to light.
+		foreach (ResolvedLightGroup group in whole.Groups.Where(group => group.Lights.Count > 0))
+		{
+			GroupPart part = new(this, group);
+			ResolvedArea lamps = GroupArea(whole, group);
+
+			part.Controller = new AreaController(
+				house with { Publisher = part },
+				lamps,
+				calculator,
+				roomKey,
+				areaId,
+				sunMoved,
+				lightCalculators is { Count: > 0 } perLight ? OnlyFor(perLight, LeavesOf(lamps, lamps.Lights)) : null,
+				findBatteries: null,
+				_gate);
+
+			groups.Add(part);
+		}
+
+		_groups = groups;
+	}
+
+	/// <summary>The room's resolved light groups, orphans included.</summary>
+	public IReadOnlyList<ResolvedLightGroup> LightGroups { get; }
+
+	/// <summary>Whether this controller puts commands on <paramref name="light"/>, group bulbs not counted.</summary>
+	internal bool Commands(string light) => _fanOut.Leaves.Contains(light);
+
+	// The lamps and sensors no group claims.
+	private static ResolvedArea RoomPart(ResolvedArea room)
+	{
+		HashSet<string> grouped = new(room.Groups.SelectMany(group => group.Lights), StringComparer.OrdinalIgnoreCase);
+		HashSet<string> groupSensors = new(room.Groups.SelectMany(group => group.MotionSensors), StringComparer.OrdinalIgnoreCase);
+		List<string> lights = [.. room.Lights.Where(light => !grouped.Contains(light))];
+
+		return room with
+		{
+			Lights = lights,
+			MotionSensors = [.. room.MotionSensors.Where(sensor => !groupSensors.Contains(sensor))],
+			MotionBatteries = [.. room.MotionBatteries.Where(battery => !groupSensors.Contains(battery.Sensor))],
+			LeavesOfEntry = EntriesOnly(room, lights),
+			Groups = []
+		};
+	}
+
+	// A group runs on the room's settings with its own lamps and sensors. No lead-in, scene or welcome home: those
+	// light the room's own lamps only.
+	private static ResolvedArea GroupArea(ResolvedArea room, ResolvedLightGroup group) => room with
+	{
+		Name = $"{room.Name} / {group.Name}",
+		Lights = group.Lights,
+		MotionSensors = group.MotionSensors,
+		MotionBatteries = group.MotionBatteries,
+		LeadInSensors = [],
+		SceneOnMotion = null,
+		SceneWhenEmpty = null,
+		LeavesOfEntry = EntriesOnly(room, group.Lights),
+		Groups = [],
+		IsLightGroup = true
+	};
+
+	private static Dictionary<string, IReadOnlySet<string>> EntriesOnly(ResolvedArea room, IReadOnlyList<string> entries)
+	{
+		Dictionary<string, IReadOnlySet<string>> kept = new(StringComparer.Ordinal);
+
+		foreach (string entry in entries)
+			if (room.LeavesOfEntry.TryGetValue(entry, out IReadOnlySet<string>? leaves))
+				kept[entry] = leaves;
+
+		return kept;
+	}
+
+	private static HashSet<string> LeavesOf(ResolvedArea area, IEnumerable<string> entries)
+	{
+		HashSet<string> leaves = new(StringComparer.OrdinalIgnoreCase);
+
+		foreach (string entry in entries)
+			if (area.LeavesOfEntry.TryGetValue(entry, out IReadOnlySet<string>? beneath) && beneath.Count > 0)
+				leaves.UnionWith(beneath);
+			else
+				leaves.Add(entry);
+
+		return leaves;
+	}
+
+	private static Dictionary<string, CircadianCalculator> OnlyFor(
+		IReadOnlyDictionary<string, CircadianCalculator> calculators,
+		HashSet<string> leaves) =>
+		calculators
+			.Where(pair => leaves.Contains(pair.Key))
+			.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>One light group's controller, and the report it last sent the room.</summary>
+	private sealed class GroupPart(AreaController room, ResolvedLightGroup group) : IStatePublisher
+	{
+		public ResolvedLightGroup Group { get; } = group;
+
+		public AreaController Controller { get; set; } = null!;
+
+		// Written and read under the shared gate.
+		public AreaSnapshot? Latest { get; private set; }
+
+		public void Publish(AreaSnapshot snapshot)
+		{
+			lock (room._gate)
+			{
+				Latest = snapshot;
+
+				if (room._started && !room._disposed)
+					room.Publish(snapshot.Reason);
+			}
+		}
 	}
 
 	/// <summary>How long a level test holds the room before the engine takes it back.</summary>
@@ -273,7 +418,7 @@ public sealed class AreaController : IDisposable
 	/// <summary>Whether a level test is holding this room's fixtures right now.</summary>
 	public bool IsTestingLevels
 	{
-		get { lock (_gate) return _levelTest.IsRunning; }
+		get { lock (_gate) return _levelTest.IsRunning || _groups.Any(group => group.Controller.IsTestingLevels); }
 	}
 
 	/// <summary>The level test running here, or <c>null</c> when none is.</summary>
@@ -282,7 +427,8 @@ public sealed class AreaController : IDisposable
 		get
 		{
 			lock (_gate)
-				return _levelTest.Peek() is { } running ? new LevelTestNow(running.PeriodId, running.LightId, running.EndsAt) : null;
+				return _levelTest.Peek() is { } running ? new LevelTestNow(running.PeriodId, running.LightId, running.EndsAt)
+					: _groups.Select(group => group.Controller.CurrentLevelTest).FirstOrDefault(test => test is not null);
 		}
 	}
 
@@ -305,9 +451,20 @@ public sealed class AreaController : IDisposable
 
 			Dictionary<string, LevelTestLevels> levels = new(StringComparer.OrdinalIgnoreCase);
 
-			foreach (string periodKey in periodKeys)
+			List<string> keys = [.. periodKeys];
+
+			foreach (string periodKey in keys)
 				if (_targets.PeriodTarget(periodKey) is { } target)
 					levels[periodKey] = LevelsShown(PeriodTestCommands(target, periodKey));
+
+			// The room's figure stays its own; each group adds its lamps.
+			foreach (GroupPart group in _groups)
+				foreach ((string periodKey, LevelTestLevels theirs) in group.Controller.TestLevels(keys) ?? new Dictionary<string, LevelTestLevels>())
+					if (levels.TryGetValue(periodKey, out LevelTestLevels? ours))
+						levels[periodKey] = ours with
+						{
+							Lights = ours.Lights.Concat(theirs.Lights).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase)
+						};
 
 			return levels;
 		}
@@ -343,6 +500,9 @@ public sealed class AreaController : IDisposable
 	{
 		lock (_gate)
 		{
+			foreach (GroupPart group in _groups)
+				group.Controller.EndTest();
+
 			if (_disposed || !_levelTest.IsRunning)
 				return;
 
@@ -403,6 +563,10 @@ public sealed class AreaController : IDisposable
 			_logger.LogInformation("{Area}: testing period '{Period}' for {Seconds}s.", Name, target.PeriodName, LevelTestSeconds);
 
 			Publish(TransitionReason.LevelTestStarted);
+
+			foreach (GroupPart group in _groups)
+				group.Controller.TestPeriod(periodKey);
+
 			return null;
 		}
 	}
@@ -423,6 +587,9 @@ public sealed class AreaController : IDisposable
 
 		lock (_gate)
 		{
+			if (_groups.FirstOrDefault(group => group.Controller.Commands(lightEntityId)) is { } owner)
+				return owner.Controller.TestLight(lightEntityId, periodKey);
+
 			if (RefuseLevelTest() is { } refusal)
 				return refusal;
 
@@ -490,6 +657,10 @@ public sealed class AreaController : IDisposable
 			// Through LightUp and nothing else: it declares the detector's expectation per light, so the area
 			// cannot read its own command back as a person at the switch.
 			LightUp(TransitionReason.ManualLightOn);
+
+			foreach (GroupPart group in _groups)
+				group.Controller.LightNow();
+
 			return null;
 		}
 	}
@@ -521,6 +692,10 @@ public sealed class AreaController : IDisposable
 
 			// Through TurnOff, so the fan-out declares the detector's expectation before the command goes.
 			TurnOff(TransitionReason.ManualLightOff);
+
+			foreach (GroupPart group in _groups)
+				group.Controller.LightOff();
+
 			return null;
 		}
 	}
@@ -544,6 +719,9 @@ public sealed class AreaController : IDisposable
 			_lastCommand = null;
 			_lastLightCommands = null;
 			_lastCommandAt = _scheduler.Now;
+
+			foreach (GroupPart group in _groups)
+				group.Controller.ExpectHouseScene(scene);
 		}
 	}
 
@@ -590,8 +768,14 @@ public sealed class AreaController : IDisposable
 			TimeSpan.FromSeconds(_global.CircadianTickSeconds),
 			OnTick));
 
+		// First, so the room's opening report already says how each group stands.
+		foreach (GroupPart group in _groups)
+			group.Controller.Start();
+
 		lock (_gate)
 		{
+			_started = true;
+
 			foreach (string leaf in _fanOut.Leaves)
 				if (!IsOnOrOff(_ha.GetState(leaf)))
 					_notResponding.Add(leaf);
@@ -640,7 +824,16 @@ public sealed class AreaController : IDisposable
 				? new AreaCountdown(_state, from, _leadIn)
 				: null;
 
-			return new AreaCarryOver(new AreaHistory(_lastMotionAt, _changedAt, _changedBy), hold) { Test = test, Countdown = countdown };
+			Dictionary<string, AreaCarryOver> groups = new(StringComparer.OrdinalIgnoreCase);
+			foreach (GroupPart group in _groups)
+				groups[group.Group.Id] = group.Controller.CarryOver(handOnTest);
+
+			return new AreaCarryOver(new AreaHistory(_lastMotionAt, _changedAt, _changedBy), hold)
+			{
+				Test = test,
+				Countdown = countdown,
+				Groups = groups
+			};
 		}
 	}
 
@@ -657,6 +850,11 @@ public sealed class AreaController : IDisposable
 			_carriedHold = carried.Hold;
 			_carriedTest = carried.Test;
 			_carriedCountdown = carried.Countdown;
+
+			// By id, so a renamed group keeps its hold and a deleted one hands on nothing.
+			foreach (GroupPart group in _groups)
+				if (carried.Groups.TryGetValue(group.Group.Id, out AreaCarryOver? its))
+					group.Controller.Inherit(its);
 		}
 	}
 
@@ -1463,7 +1661,7 @@ public sealed class AreaController : IDisposable
 
 		Enter(AreaState.AutoVacant, reason);
 
-		if (!_area.Settings.WelcomeHome || !CanAutoOn(out _))
+		if (!_area.Settings.WelcomeHome || _area.IsLightGroup || !CanAutoOn(out _))
 		{
 			// A room the leaving sweep left on (SkipAwaySweep, or a hold that refused the off) is still lit, and
 			// AutoVacant arms no vacancy timeout, so without this it burns with nothing to end it.
@@ -2174,6 +2372,11 @@ public sealed class AreaController : IDisposable
 
 		string? heldLitBy = HoldingLit();
 
+		// The room's history and its lamps' health count every group's as well.
+		List<AreaSnapshot> groups = [.. _groups.Select(group => group.Latest).OfType<AreaSnapshot>()];
+		DateTimeOffset? lastMotionAt = groups.Select(group => group.LastMotionAt).Append(_lastMotionAt).Max();
+		AreaSnapshot? changedInGroup = groups.Where(group => group.ChangedAt > (_changedAt ?? DateTimeOffset.MinValue)).MaxBy(group => group.ChangedAt);
+
 		return new AreaSnapshot(
 			AreaName: Name,
 			State: _state,
@@ -2186,7 +2389,7 @@ public sealed class AreaController : IDisposable
 			ColorTempKelvin: kelvin,
 			Timestamp: _scheduler.Now,
 			LastCommandAt: _lastCommandAt,
-			LastMotionAt: _lastMotionAt,
+			LastMotionAt: lastMotionAt,
 			NextChangeAt: _nextChangeAt,
 			NextChangeFrom: _nextChangeFrom,
 			HouseModeValue: _house.ModeValue,
@@ -2205,17 +2408,25 @@ public sealed class AreaController : IDisposable
 			LightLevels: standing is not null ? LightStandings() : null,
 			TestingLightId: _levelTest.LightId,
 			LightsMoved: _lightsMoved,
-			LightsNotResponding: _notResponding.Count,
-			LightCount: _fanOut.Leaves.Count,
-			ChangedBy: _changedBy,
-			ChangedAt: _changedAt,
+			LightsNotResponding: _notResponding.Count + groups.Sum(group => group.LightsNotResponding ?? 0),
+			LightCount: _fanOut.Leaves.Count + groups.Sum(group => group.LightCount ?? 0),
+			ChangedBy: changedInGroup is { } changed ? changed.ChangedBy : _changedBy,
+			ChangedAt: changedInGroup?.ChangedAt ?? _changedAt,
 			// Enter clears _leadIn on leaving PreOff.
 			IsLeadIn: _leadIn,
-			LowBatteries: _lowBatteries,
+			LowBatteries: groups.Count > 0 ? [.. _lowBatteries.Concat(groups.SelectMany(group => group.LowBatteries ?? []))] : _lowBatteries,
 			ActiveModeName: _house.ActiveModeName,
 			RoomId: _roomKey,
-			AfterSave: _openingAfterSave);
+			AfterSave: _openingAfterSave,
+			Groups: _groups.Count > 0 ? [.. _groups.Select(GroupStanding)] : null);
 	}
+
+	private static LightGroupSnapshot GroupStanding(GroupPart group) => new(
+		group.Group.Id,
+		group.Group.Name,
+		group.Latest?.State ?? AreaState.AutoVacant,
+		group.Latest?.IsLit == true,
+		group.Latest?.NextChangeAt);
 
 	/// <summary>What each light on levels of its own was last commanded, or <c>null</c> for a room with none.</summary>
 	private IReadOnlyList<LightStanding>? LightStandings() =>
@@ -2260,6 +2471,9 @@ public sealed class AreaController : IDisposable
 
 			_disposed = true;
 		}
+
+		foreach (GroupPart group in _groups)
+			group.Controller.Dispose();
 
 		// The boundary first: it is the one timer that can fire after the subscriptions are gone, and a boundary
 		// landing in that window would have this controller command lights against a table that has been replaced.

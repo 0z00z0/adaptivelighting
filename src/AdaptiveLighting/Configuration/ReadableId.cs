@@ -9,6 +9,8 @@ public sealed class IdCounters
 
 	/// <summary>Rooms without a Home Assistant area only; a room with one is known by its area id.</summary>
 	public int Rooms { get; set; }
+
+	public int Groups { get; set; }
 }
 
 /// <summary>The ids this document's own references use: a prefix and a running number, <c>period_001</c>.</summary>
@@ -17,6 +19,8 @@ public static class ReadableId
 	public const string PeriodPrefix = "period_";
 
 	public const string RoomPrefix = "room_";
+
+	public const string GroupPrefix = "group_";
 
 	/// <summary>Three digits, widening past 999 without renaming an earlier id.</summary>
 	public static string Format(string prefix, int number) =>
@@ -59,12 +63,44 @@ public static class ReadableId
 
 		int periodsInUse = HighestInUse(PeriodPrefix, periods.Select(period => period.Id));
 		int roomsInUse = HighestInUse(RoomPrefix, areas.Select(area => area.Id));
-		bool raised = counters.Periods < periodsInUse || counters.Rooms < roomsInUse;
+		int groupsInUse = HighestInUse(GroupPrefix, GroupIds(areas));
+		bool raised = counters.Periods < periodsInUse || counters.Rooms < roomsInUse || counters.Groups < groupsInUse;
 
 		counters.Periods = Math.Max(counters.Periods, periodsInUse);
 		counters.Rooms = Math.Max(counters.Rooms, roomsInUse);
+		counters.Groups = Math.Max(counters.Groups, groupsInUse);
 
 		return raised;
+	}
+
+	/// <summary>Every light group's id across the house, blank ones included.</summary>
+	public static IEnumerable<string?> GroupIds(IEnumerable<AreaConfig> areas) =>
+		areas.SelectMany(area => area.Groups ?? []).Select(group => group.Id);
+
+	/// <summary>A new light group id, unique across the house; <see cref="IdCounters.Groups"/> then holds its number.</summary>
+	public static string NextGroup(IdCounters counters, IEnumerable<AreaConfig> areas)
+	{
+		ArgumentNullException.ThrowIfNull(counters);
+		ArgumentNullException.ThrowIfNull(areas);
+
+		counters.Groups = Math.Max(counters.Groups, HighestInUse(GroupPrefix, GroupIds(areas))) + 1;
+
+		return Format(GroupPrefix, counters.Groups);
+	}
+
+	/// <summary>Issues an id to every light group without one. <c>true</c> when one was issued.</summary>
+	public static bool MintGroups(IdCounters counters, IReadOnlyList<AreaConfig> areas)
+	{
+		bool minted = false;
+
+		foreach (LightGroupConfig group in areas.SelectMany(area => area.Groups ?? []))
+			if (string.IsNullOrWhiteSpace(group.Id))
+			{
+				group.Id = NextGroup(counters, areas);
+				minted = true;
+			}
+
+		return minted;
 	}
 
 	/// <summary>An error when <paramref name="counter"/> is below an id already in use, so the next one issued would collide.</summary>

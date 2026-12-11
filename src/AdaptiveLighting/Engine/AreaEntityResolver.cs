@@ -88,6 +88,12 @@ public sealed record ResolvedArea(
 	public IReadOnlyDictionary<string, IReadOnlyList<RoomLevelOverride>> LightLevels { get; init; } =
 		new Dictionary<string, IReadOnlyList<RoomLevelOverride>>(StringComparer.OrdinalIgnoreCase);
 
+	/// <summary>The room's light groups; <see cref="Lights"/> still lists every lamp, grouped or not.</summary>
+	public IReadOnlyList<ResolvedLightGroup> Groups { get; init; } = [];
+
+	/// <summary>Whether this is one light group's share of a room, which welcome home never lights.</summary>
+	public bool IsLightGroup { get; init; }
+
 	/// <summary>The lowest brightness each leaf light is sent while on, by entity id; a light absent has none.</summary>
 	public IReadOnlyDictionary<string, double> MinimumPct { get; init; } =
 		new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -106,6 +112,17 @@ public sealed record ResolvedArea(
 
 		return minimums;
 	}
+}
+
+/// <summary>One light group as the room resolves it: its lamps in the room, and those named but not in it.</summary>
+public sealed record ResolvedLightGroup(
+	string Id,
+	string Name,
+	IReadOnlyList<string> Lights,
+	IReadOnlyList<string> MotionSensors,
+	IReadOnlyList<string> Orphans)
+{
+	public IReadOnlyList<MotionBattery> MotionBatteries { get; init; } = [];
 }
 
 /// <summary>What discovery finds in one area, before that area's explicit lists have had their say.</summary>
@@ -309,6 +326,9 @@ public sealed class AreaEntityResolver
 		foreach (string entry in lights)
 			leaves[entry] = LeavesOf(entry);
 
+		if (!TryResolveGroups(name, area, lights, leaves, out List<ResolvedLightGroup> groups, out error))
+			return false;
+
 		resolved = new ResolvedArea(
 			name, settings, lights, motion, lux, [.. area.IgnoreWhenOn ?? []], area.FollowOutdoorLux == true, colorTemp)
 		{
@@ -324,8 +344,82 @@ public sealed class AreaEntityResolver
 			SceneOnMotion = Trimmed(area.SceneOnMotion),
 			SceneWhenEmpty = Trimmed(area.SceneWhenEmpty),
 			DaylightSensor = Trimmed(area.DaylightSensor),
-			TreatAutomationsAsManual = area.TreatAutomationsAsManual
+			TreatAutomationsAsManual = area.TreatAutomationsAsManual,
+			Groups = groups
 		};
+
+		return true;
+	}
+
+	/// <summary>Splits the room's lamps into its light groups, refusing any bulb two owners would command.</summary>
+	// Ungrouped lamps count as an owner: an HA group left with the room would light a grouped bulb on room movement.
+	private bool TryResolveGroups(
+		string name,
+		AreaConfig area,
+		List<string> lights,
+		Dictionary<string, IReadOnlySet<string>> leaves,
+		out List<ResolvedLightGroup> groups,
+		[NotNullWhen(false)] out string? error)
+	{
+		groups = [];
+		error = null;
+
+		if (area.Groups is not { Count: > 0 } configured)
+			return true;
+
+		HashSet<string> entries = new(lights, StringComparer.OrdinalIgnoreCase);
+		Dictionary<string, string> bulbOwner = new(StringComparer.OrdinalIgnoreCase);
+
+		foreach (LightGroupConfig group in configured)
+		{
+			string groupName = group.Name is { Length: > 0 } named ? named : group.Id ?? "";
+			List<string> own = [];
+			List<string> orphans = [];
+
+			foreach (string lamp in group.Lights.Where(lamp => !string.IsNullOrWhiteSpace(lamp)).Select(lamp => lamp.Trim()))
+			{
+				if (entries.Contains(lamp))
+				{
+					own.Add(lights.First(entry => string.Equals(entry, lamp, StringComparison.OrdinalIgnoreCase)));
+					continue;
+				}
+
+				if (lights.FirstOrDefault(entry => leaves[entry].Contains(lamp)) is { } through)
+				{
+					error = $"Light group '{groupName}' takes '{lamp}', which the room reaches through '{through}'. Put '{through}' in the group instead.";
+					return false;
+				}
+
+				orphans.Add(lamp);
+				_logger.LogWarning(
+					"Area {Area}: light group '{Group}' names '{Lamp}', which is not one of the room's lamps. It is kept in the "
+					+ "document and lit by nothing until it is back in the room.",
+					name, groupName, lamp);
+			}
+
+			foreach (string bulb in own.SelectMany(entry => leaves[entry]))
+				if (!bulbOwner.TryAdd(bulb, groupName) && !string.Equals(bulbOwner[bulb], groupName, StringComparison.Ordinal))
+				{
+					error = $"'{bulb}' is in light group '{groupName}' and in '{bulbOwner[bulb]}'. A lamp belongs to one group at most.";
+					return false;
+				}
+
+			List<string> sensors = [.. group.MotionSensors.Where(sensor => !string.IsNullOrWhiteSpace(sensor)).Select(sensor => sensor.Trim())];
+
+			groups.Add(new ResolvedLightGroup(group.Id?.Trim() ?? "", groupName, own, sensors, orphans)
+			{
+				MotionBatteries = BatteriesOf(sensors)
+			});
+		}
+
+		HashSet<string> grouped = new(groups.SelectMany(group => group.Lights), StringComparer.OrdinalIgnoreCase);
+
+		foreach (string entry in lights.Where(entry => !grouped.Contains(entry)))
+			if (leaves[entry].FirstOrDefault(bulbOwner.ContainsKey) is { } bulb)
+			{
+				error = $"'{entry}' is left to the room but reaches '{bulb}', which is in light group '{bulbOwner[bulb]}'. Put '{entry}' in that group, or take '{bulb}' out of it.";
+				return false;
+			}
 
 		return true;
 	}
@@ -780,8 +874,13 @@ public sealed class AreaEntityResolver
 	// it reaches. Public because the cross-room audit asks it too.
 	/// <summary>Every leaf entity <paramref name="entityId"/> stands for, following group membership all the way down.</summary>
 	/// <returns>The leaves, never empty.</returns>
-	public IReadOnlySet<string> LeavesOf(string entityId)
+	public IReadOnlySet<string> LeavesOf(string entityId) => LeavesOf(_ha, entityId);
+
+	/// <inheritdoc cref="LeavesOf(string)"/>
+	public static IReadOnlySet<string> LeavesOf(IHaContext ha, string entityId)
 	{
+		ArgumentNullException.ThrowIfNull(ha);
+
 		HashSet<string> bulbs = new(StringComparer.Ordinal);
 		HashSet<string> seen = new(StringComparer.Ordinal) { entityId };
 		Stack<string> pending = new();
@@ -790,7 +889,7 @@ public sealed class AreaEntityResolver
 		while (pending.Count > 0)
 		{
 			string current = pending.Pop();
-			IReadOnlyList<string> members = _ha.AttrStringList(current, GroupMembersAttribute);
+			IReadOnlyList<string> members = ha.AttrStringList(current, GroupMembersAttribute);
 
 			if (members.Count == 0)
 			{

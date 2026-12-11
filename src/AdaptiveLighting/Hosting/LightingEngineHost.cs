@@ -535,6 +535,7 @@ public sealed class LightingEngineHost : IDisposable
 		ArgumentNullException.ThrowIfNull(config);
 
 		HouseFacts facts = HouseFacts.Read(_ha, _registry, config);
+		IHaContext? ha = _ha;
 
 		return ConfigValidator.Validate(config, new ValidationContext
 		{
@@ -545,7 +546,8 @@ public sealed class LightingEngineHost : IDisposable
 			LivePeriodSelectOptions = facts.PeriodSelectOptions,
 			KnownLabelIds = facts.LabelIds,
 			DefaultKillSwitchEntity = _defaultKillSwitchEntity,
-			RetiredKeys = _retiredKeys
+			RetiredKeys = _retiredKeys,
+			LeavesOf = ha is null ? null : entityId => AreaEntityResolver.LeavesOf(ha, entityId)
 		});
 	}
 

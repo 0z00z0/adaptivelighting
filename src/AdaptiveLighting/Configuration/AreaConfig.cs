@@ -121,6 +121,9 @@ public class AreaConfig
 	/// </remarks>
 	public List<LightLevelOverride>? LightLevels { get; set; }
 
+	/// <summary>Lamps lit by sensors of their own; <c>null</c> while the room has none.</summary>
+	public List<LightGroupConfig>? Groups { get; set; }
+
 	/// <inheritdoc cref="AreaSettings.LuxThreshold"/>
 	public double? LuxThreshold { get; set; }
 

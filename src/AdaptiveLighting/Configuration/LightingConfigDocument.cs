@@ -295,6 +295,17 @@ public static class LightingConfigDocument
 
 			repaired |= NullSafeList(area.Levels, out List<RoomLevelOverride> levels);
 			area.Levels = levels;
+
+			repaired |= DropBlanks(area.Groups);
+
+			foreach (LightGroupConfig group in area.Groups ?? [])
+			{
+				repaired |= NullSafeList(group.Lights, out List<string> groupLights);
+				group.Lights = groupLights;
+
+				repaired |= NullSafeList(group.MotionSensors, out List<string> groupSensors);
+				group.MotionSensors = groupSensors;
+			}
 		}
 
 		// Nullable by design, as an area's entity lists are: absent and emptied both mean any room, so only the
