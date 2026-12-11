@@ -86,7 +86,6 @@ public sealed class HaCatalog
 	private const string FriendlyNameAttribute = "friendly_name";
 	private const string DeviceClassAttribute = "device_class";
 	private const string OptionsAttribute = "options";
-	private const string SunEntityId = "sun.sun";
 	private const string NextRisingAttribute = "next_rising";
 	private const string NextSettingAttribute = "next_setting";
 
@@ -421,7 +420,7 @@ public sealed class HaCatalog
 	/// </summary>
 	public (TimeOnly? Sunrise, TimeOnly? Sunset) SunTimesToday()
 	{
-		EntityState? state = TryGetState(SunEntityId);
+		EntityState? state = TryGetState(GlobalConfig.SunEntityId);
 		return (ReadSunTime(state, NextRisingAttribute), ReadSunTime(state, NextSettingAttribute));
 
 		static TimeOnly? ReadSunTime(EntityState? state, string attribute) =>

@@ -519,6 +519,10 @@ body { color: var(--ink); font-family: var(--font-body); font-size: var(--t-md);
 .gear { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .gear li { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 10px; border-radius: var(--r-pill); background: var(--inset); font-size: var(--t-sm); }
 .gear .x { padding: 0 6px; border: 0; background: none; color: var(--ink-3); font-size: 17px; line-height: 1; }
+.gear li.out { opacity: 0.55; }
+.gear li.none { padding-left: 0; background: none; color: var(--ink-3); }
+.kind-choice { margin: 2px 0 8px; }
+.kind-scope { margin-top: 12px; }
 
 .sub-h { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; font-size: var(--t-xs); font-weight: var(--w-bold); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
 

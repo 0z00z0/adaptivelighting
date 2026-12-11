@@ -3629,12 +3629,12 @@ button.mode-pill:disabled {
 }
 
 /* An entity list is a block, not a widget that sits beside a label: the chips, the add row and the polarity
-   checkbox all want the card's full width, and squeezed into what is left beside a label they wrap to one
+   choice all want the card's full width, and squeezed into what is left beside a label they wrap to one
    chip per line. Later than the rule above on purpose: a list picker contains a .picker of its own. */
 .srow-control:has(.list-picker) {
 	flex: 1 1 100%;
 	min-width: 0;
-	/* Stacked, or the polarity checkbox beside it takes a third of the row and the chips wrap to one id per
+	/* Stacked, or the polarity choice beside it takes a third of the row and the chips wrap to one id per
 	   line. .gate-invert is written to sit under the list; a flex row is what put it alongside. */
 	flex-direction: column;
 	align-items: stretch;
@@ -5052,15 +5052,11 @@ h1[tabindex="-1"]:focus {
 
 /* ===== gate polarity ===== */
 
-/* Sits under the entity list inside a SettingRow, so it indents with the chips, not the label. */
+/* Sits under the entity list inside a SettingRow. The column there stretches its children; a stretched .seg
+   reads as a full-width bar with two buttons crammed left. */
 .gate-invert {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
+	align-self: flex-start;
 	margin-top: var(--space-2);
-	font-size: var(--text-sm);
-	color: var(--muted);
-	cursor: pointer;
 }
 
 /* ===== end gate polarity ===== */
@@ -5150,3 +5146,13 @@ h1[tabindex="-1"]:focus {
 .rg-ticks { position: absolute; left: 34px; right: 0; bottom: 0; height: 10px; font-size: 10px; line-height: 1; color: var(--muted); }
 .rg-ticks span { position: absolute; transform: translateX(-50%); }
 /* ===== end room tile graph ===== */
+/* ===== room sensors by kind ===== */
+.gear-kind { padding: 0.2rem 0 0.4rem; }
+.gear-kind + .gear-kind { border-top: var(--rule); }
+.gear-kind-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: 0.5rem 1.15rem 0.4rem; }
+.gear-kind-title { font-size: var(--text-sm); font-weight: 600; min-width: 9rem; }
+.gear-kind-pick { padding: 0.2rem 1.15rem 0.6rem; }
+.gear-none { font-size: var(--text-sm); color: var(--muted); }
+.gear-scope { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: 0.6rem 1.15rem; font-size: var(--text-sm); }
+.gear-kind .srow { padding-left: 1.15rem; padding-right: 1.15rem; }
+/* ===== end room sensors by kind ===== */

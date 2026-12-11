@@ -432,25 +432,12 @@ until then the armed one-shot stands on yesterday's instant. `LightingOrchestrat
 entity, projects those two anchors off the change's own payload, and emits through `DistinctUntilChanged`, so
 the elevation and azimuth the same entity republishes every half minute announce nothing: no boundary is
 anchored to either. What is left is two to four events a day. Every area and `ModeMonitor` are handed the
-observable for the same `GlobalConfig.SunEntity`, matching the calculator each was built with.
+observable for `GlobalConfig.SunEntityId`, matching the calculator each was built with.
 
-`SunEntity` is house-wide, not a per-area override — moved out of `AreaSettings`/`AreaConfig` into
-`GlobalConfig` (alongside `OutdoorLuxSensor`), since a room-level value never had a real use: almost every
-Home Assistant install has exactly one sun entity, and the darkness-by-Sun rule already read straight past a
-per-room choice. `IlluminanceGate` and `LightingOrchestrator` take it as a plain string now, not off the
-resolved `AreaSettings`. An old document naming `SunEntity` per room or under `Defaults` loads that key as
-unmatched; the house then reads its own `Global.SunEntity`, `sun.sun` by default.
-
-The retirement is **scoped**, which no other retired key is: `SunEntity` is retired on a room and under
-`Defaults` while staying a live key under `Global`, so the flat name match in `LightingConfigDocument.Translate`
-would warn about every document ever written. `RetiredOutsideGlobal` is the second table, and the walk carries
-an `inGlobal` flag set on the way into the `Global` section. `ConfigKeyCollisionTests` guards it from both
-sides: no property outside `GlobalConfig` may take one of those names.
-
-`Global.SunEntity` is validated the way `Global.OutdoorLuxSensor` is — a warning for the wrong domain, a
-warning for an id Home Assistant does not know — and not through `EnumerateGlobalEntities`, which raises
-errors. An error would refuse the save, and the save is the only way to fix the id. Empty stays an error: the
-engine has no default to fall back to at that point.
+**The sun is always `sun.sun`, and nothing configures it.** Home Assistant has exactly one sun, and the only
+value that ever worked was its own id; a wrong pick silently broke darkness by Sun and every sun-anchored
+boundary. `GlobalConfig.SunEntityId` is a constant. A `SunEntity` key left anywhere in an old document is an
+unmatched key: it loads without a word and the next save drops it.
 
 It runs `OnTick()`, not a bare re-arm. A sun time can move *backwards* past now as easily as forwards, and
 `NextBoundary` answers with the first `Start` strictly after now, so re-arming alone would step straight over a
@@ -644,6 +631,10 @@ and it is the select.
 Four things move the select, all unchanged: an away option's own `ActivateAfterNoMotionMinutes` after a quiet
 spell, a hand on the dropdown, a period's `SetsModeId`, and the `ActivateWhileOn` overlay, which is read live
 and overrides whatever the select says.
+
+**The quiet-house rule acts only while the select stands on Normal**, or on a value no option classifies. A
+house a person put on Sleep, Away or Guest is that mode working through a quiet spell, so
+`HouseModeRules.EvaluateInactivityActivation` leaves it there.
 
 **Why the trackers step aside rather than being weighed against the select.** Letting them keep a say means
 answering "for how long does a sensor that has just seen somebody outrank a phone that says otherwise", and
@@ -1295,6 +1286,27 @@ that, a power cut would send the house away once the quiet time ran out.
 - Commands to an unavailable lamp are sent as to any other; Home Assistant skips an unavailable entity in a
   service call. Its return to on or off is a radio, not a hand (see *A bulb leaving or rejoining its group is
   not a hand*).
+
+### A room's lamps and sensors: Detected, Specific or None
+
+Each kind has one stored shape per choice, and `AreaEntityResolver.TryResolve` is the only reader that turns it
+into entities:
+
+- **Detected** — the list is null (`Lights`, `MotionSensors`) or `LuxSensor` is empty: discovery, minus
+  `ExcludeEntities`.
+- **Specific** — the list or `LuxSensor` names entities. Labels and `ExcludeEntities` are not applied.
+- **None** — `NoMotionSensors` or `NoLuxSensor` is true. It wins over a list, because an empty list already means
+  Detected. Lamps have no None: a room with no lamp is not a room. `FollowOutdoorLux` still applies under None.
+
+Specific with nothing picked yet stores exactly what Detected stores, so the page holds that choice in memory
+until a pick lands (`RoomPageModel.Sensors.cs`); a reload shows Detected. Choosing Specific starts from what the
+room uses now.
+
+No second discoverer exists. The engine commands `ResolvedArea.Lights` only; the room page asks the same resolver
+through `HaCatalog`; `LightingOrchestrator.EntitiesWithAnArea` reads the registry for the shared-lamp audit and
+commands nothing. **A left-out bulb inside a kept Home Assistant light group is still switched**, through the
+group: `WithoutExcluded` filters entries after the group pass, not the group's members. Leave the group out, or
+name the lamps under Specific.
 
 ### Motion sensor batteries
 
@@ -2237,6 +2249,9 @@ them alone reads as the dimmest setting rather than as borrowing.
 The mark is the zero of the real scale, not a decoration beside the control: it sits exactly where the thumb
 docks on the first real stop, and the pocket runs from the rail's left end up to it. Dragging left from a
 stated percentage therefore crosses the mark and lands in the pocket.
+
+The pocket's readout is built from `DefaultValue`, the number the surface above supplies, never from `Value`: on a
+stated row that is the row's own number, and the live readout named it as the default until the server answered.
 
 Placing it needs the thumb's own width. A native range thumb's centre travels inset by half of it, so a
 fraction of the ladder is not a fraction of the track: at sixteen stops, a 22 px thumb and a 243 px rail, a

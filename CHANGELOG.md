@@ -13,6 +13,12 @@ against each other.
 ## [Unreleased]
 
 - Each room tile on the dashboard shows its day in both designs: the brightness its lamps reported over the last 24 hours, the level planned for the next 6 hours as a dashed line, a band for the colour temperature, the lowest and highest value, and marks at now, midnight and noon. The (i) beside *Rooms* explains the lines. The Web design gains a *Rooms* section of tiles to carry it.
+- The house-mode page no longer says the dropdown has drifted on a correctly set-up house. An option the dropdown offers with no row of its own counts as Normal; only a row the dropdown no longer offers is drift.
+- A house a person put on Sleep, Away or Guest stays there through a quiet spell. The no-movement rule switches the house only while it is on Normal.
+- The sun entity setting is gone from the house page in both designs; the house always reads `sun.sun`. A `SunEntity` key in an old file loads without a warning and the next save drops it.
+- The room page shows lamps, motion sensors and light-level sensors each under their own heading, in both designs, with one choice per heading: *Detected* lists what the room uses, each with its ×, and what was left out greyed beside it with + to bring it back; *Specific* shows the picker alone; *None*, for motion and light-level sensors, uses none. *Not right? Pick by hand* is gone, and the daylight sensor sits below the three headings. None is stored as `NoMotionSensors` or `NoLuxSensor`.
+- *Don't switch on while* and *Don't switch off while* offer *While on* and *While off* in place of the *while these are off instead* tick-box; the stored fields are unchanged.
+- A brightness or warmth slider dragged to its default stop names the schedule's value, or the room's on a lamp's own row, instead of the value it was showing.
 
 ## [2026.12.2] - 2026-12-11
 

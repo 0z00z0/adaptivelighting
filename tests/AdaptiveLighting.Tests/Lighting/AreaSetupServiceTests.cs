@@ -615,8 +615,10 @@ public sealed class AreaSetupServiceTests
 	private static int PinnedCountOf(AreaConfig area) =>
 		(area.Lights?.Count ?? 0)
 		+ (area.MotionSensors?.Count ?? 0)
+		+ (area.NoMotionSensors is not null ? 1 : 0)
 		+ (area.LeadInSensors?.Count ?? 0)
 		+ (area.LuxSensor is { Length: > 0 } ? 1 : 0)
+		+ (area.NoLuxSensor is not null ? 1 : 0)
 		+ (area.FollowOutdoorLux is not null ? 1 : 0)
 		+ (area.IgnoreWhenOn?.Count ?? 0)
 		+ (area.IgnoreWhenOnInverted is not null ? 1 : 0)
@@ -638,6 +640,10 @@ public sealed class AreaSetupServiceTests
 		nameof(AreaConfig.MotionSensors),
 		nameof(AreaConfig.LeadInSensors),
 		nameof(AreaConfig.LuxSensor),
+
+		// None for motion and light level: the empty half of the two lists above.
+		nameof(AreaConfig.NoMotionSensors),
+		nameof(AreaConfig.NoLuxSensor),
 
 		// The twin of LuxSensor above, so it counts as a pinned entity choice, which keeps the settings numerator honest.
 		nameof(AreaConfig.FollowOutdoorLux),
