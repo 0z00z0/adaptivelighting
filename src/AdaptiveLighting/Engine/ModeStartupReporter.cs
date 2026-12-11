@@ -40,11 +40,11 @@ internal static class ModeStartupReporter
 				"A period switching the house mode is dormant while Home Assistant decides it; the schedule will not move {Select}.",
 				houseMode.EntityId);
 
-		if (houseMode.Options.Any(option => option.Kind != ModeKind.Normal && option.ActivateAfterNoMotionMinutes is > 0))
+		if (houseMode.Options.Any(option => HouseModeSettings.NoMovementMinutesOf(option) is not null))
 			logger.LogInformation(
 				"The no-motion auto-away rule is dormant while Home Assistant decides the house mode.");
 
-		if (houseMode.Options.Any(option => option.ActivateWhileOn.Count > 0))
+		if (houseMode.Options.Any(option => HouseModeSettings.ForcingEntitiesOf(option).Count > 0))
 			logger.LogInformation(
 				"ActivateWhileOn is dormant while Home Assistant decides the house mode; the select's own value is the whole story.");
 

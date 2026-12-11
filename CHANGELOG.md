@@ -26,6 +26,8 @@ against each other.
 - *Don't switch on while* and *Don't switch off while* offer *While on* and *While off* in place of the *while these are off instead* tick-box; the stored fields are unchanged.
 - A brightness or warmth slider dragged to its default stop names the schedule's value, or the room's on a lamp's own row, instead of the value it was showing.
 - A lamp left out of a room stays dark also when it sits in a Home Assistant light group the room uses. The group's other lamps are switched one by one instead, and a sub-group without a left-out lamp stays whole; the room page lists them that way.
+- A Normal house mode with *Turn this mode on while* entities written into the file no longer forces Normal while one is on, and the dormant-rules notice and warnings no longer count them.
+- Lamplight: a row with nothing to explain draws no (i).
 
 ## [2026.12.2] - 2026-12-11
 

@@ -200,7 +200,7 @@ internal sealed class HouseModeRules : IDisposable
 	internal bool HasAutoAwayRule =>
 		!HouseModeIsHomeAssistants
 		&& _global.HouseMode is { } houseMode
-		&& houseMode.Options.Any(option => option.Kind != ModeKind.Normal && option.ActivateAfterNoMotionMinutes is > 0);
+		&& houseMode.Options.Any(option => HouseModeSettings.NoMovementMinutesOf(option) is not null);
 
 	// The first option in list order any of whose ActivateWhileOn entities is on, with that entity, or null. Such
 	// an option forces the effective house mode whatever the select reads, and the select is never written from
@@ -215,7 +215,7 @@ internal sealed class HouseModeRules : IDisposable
 				return null;
 
 			foreach (HouseModeOptionConfig option in houseMode.Options)
-				if (option.ActivateWhileOn.FirstOrDefault(IsOn) is { Length: > 0 } entityId)
+				if (HouseModeSettings.ForcingEntitiesOf(option).FirstOrDefault(IsOn) is { Length: > 0 } entityId)
 					return (option, entityId);
 
 			return null;
@@ -368,7 +368,7 @@ internal sealed class HouseModeRules : IDisposable
 		if (HouseModeIsHomeAssistants || _global.HouseMode is not { } houseMode)
 			return;
 
-		foreach (HouseModeOptionConfig? option in houseMode.Options.Where(o => o.Kind != ModeKind.Normal && o.ResetOnPresence))
+		foreach (HouseModeOptionConfig option in houseMode.Options.Where(HouseModeSettings.ResetsOnMovement))
 		{
 			List<string> sensors = PresenceSensorsFor(option);
 
@@ -417,7 +417,7 @@ internal sealed class HouseModeRules : IDisposable
 			return;
 
 		IEnumerable<string> sensors = houseMode.Options
-			.SelectMany(option => option.ActivateWhileOn)
+			.SelectMany(HouseModeSettings.ForcingEntitiesOf)
 			.Where(sensor => !string.IsNullOrWhiteSpace(sensor))
 			.Select(sensor => sensor.Trim())
 			.Distinct(StringComparer.OrdinalIgnoreCase);
@@ -529,19 +529,21 @@ internal sealed class HouseModeRules : IDisposable
 		if (CurrentOption is { Kind: not ModeKind.Normal })
 			return;
 
-		foreach (HouseModeOptionConfig option in houseMode.Options
-			.Where(candidate => candidate.Kind != ModeKind.Normal && candidate.ActivateAfterNoMotionMinutes is > 0))
+		foreach (HouseModeOptionConfig option in houseMode.Options)
 		{
+			if (HouseModeSettings.NoMovementMinutesOf(option) is not { } minutes)
+				continue;
+
 			if (_modeSelect.AlreadyShows(option.Value))
 				continue;   // already standing on this mode
 
-			if (now - lastMotionAt < TimeSpan.FromMinutes(option.ActivateAfterNoMotionMinutes!.Value))
+			if (now - lastMotionAt < TimeSpan.FromMinutes(minutes))
 				continue;
 
 			// A write that never went out sets nothing, so nothing is claimed and the next tick asks again.
 			if (!WriteMode(option.Value, entity => _logger.LogInformation(
 				"No motion for {Minutes} min; setting {Select} to '{Mode}'.",
-				option.ActivateAfterNoMotionMinutes, entity, option.Value)))
+				minutes, entity, option.Value)))
 				return;
 
 			lock (_gate)
@@ -664,7 +666,7 @@ internal sealed class HouseModeRules : IDisposable
 		if (HouseModeIsHomeAssistants || KillSwitchActive)
 			return;
 
-		if (CurrentOption is not { Kind: not ModeKind.Normal, ResetOnPresence: true } option)
+		if (CurrentOption is not { } option || !HouseModeSettings.ResetsOnMovement(option))
 			return;
 
 		DateTimeOffset activatedAt;
