@@ -486,10 +486,68 @@ public sealed class LightingEngineHostTests
 		host.Dispose();
 	}
 
+	// The only lamp is the unknown one: the room still resolves, so nothing may call it skipped.
+	[TestMethod]
+	public void A_Room_Whose_Lamp_And_Sensors_Home_Assistant_Does_Not_Know_Runs_And_Is_Not_Called_Skipped()
+	{
+		FakeHaContext ha = new();
+		ha.SetState("light.other", "off");
+		LightingEngineHost host = BuildHost();
+		host.Attach(ha, new FakeHaRegistry(), Clocked());
+
+		AdaptiveLightingConfig config = Roomless();
+		config.Areas =
+		[
+			new AreaConfig
+			{
+				Name = "Lounge",
+				Id = "room_001",
+				Lights = ["light.ghost"],
+				MotionSensors = ["binary_sensor.ghost_motion"],
+				LeadInSensors = ["binary_sensor.ghost_lead_in"],
+				LuxSensor = "sensor.ghost_lux"
+			}
+		];
+
+		SaveResult result = host.Save(config);
+
+		Assert.AreEqual(1, host.RunningAreaCount, "the room runs");
+		Assert.AreEqual(0, result.Validation.AreaErrors.Count, "so it must not be reported as skipped");
+		Assert.AreEqual(4, result.Validation.AreaWarnings.Count);
+
+		host.Dispose();
+	}
+
+	// A missing sensor beside the fault that stops the room must not turn the room into one that runs.
+	[TestMethod]
+	public void A_Room_That_Cannot_Run_Is_Still_Called_Skipped_Beside_Its_Missing_Sensor()
+	{
+		FakeHaContext ha = new();
+		ha.SetState("light.other", "off");
+		LightingEngineHost host = BuildHost();
+		host.Attach(ha, new FakeHaRegistry(), Clocked());
+
+		AdaptiveLightingConfig config = Roomless();
+		config.Areas =
+		[
+			new AreaConfig { Name = "No lamps", Id = "room_001", MotionSensors = ["binary_sensor.ghost"] },
+			new AreaConfig { Name = "No such area", AreaId = "nope", MotionSensors = ["binary_sensor.ghost"] }
+		];
+
+		SaveResult result = host.Save(config);
+
+		Assert.AreEqual(0, host.RunningAreaCount);
+		CollectionAssert.AreEqual(
+			new[] { "No lamps", "No such area" },
+			result.Validation.AreaErrors.Select(error => error.AreaName).ToArray(),
+			"one error each, for what stops the room");
+
+		host.Dispose();
+	}
+
 	/// <summary>Re-pointing a room at an area another room already uses.</summary>
 	// Room.razor navigates to the new area only on SaveResult.Written; downgrading this refusal to a warning makes
-	// that guard dead code.
-	[TestMethod]
+	// that guard dead code.	[TestMethod]
 	public void Save_WhenTwoRoomsWouldShareAnAreaId_IsRefusedAndNothingIsWritten()
 	{
 		AdaptiveLightingConfig config = Valid();

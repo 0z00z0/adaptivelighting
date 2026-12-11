@@ -52,7 +52,7 @@ internal static class AreaRules
 	/// <remarks>
 	///     Whether the room actually commands the light named here needs group membership, which this class is not
 	///     given; <see cref="Engine.AreaEntityResolver"/> warns about that and the room page shows the orphan. An
-	///     unknown entity id reaches the ordinary area error through <see cref="EnumerateAreaEntities"/>.
+	///     unknown entity id reaches the ordinary area warning through <see cref="EnumerateAreaEntities"/>.
 	/// </remarks>
 	private static void ValidateLightLevels(List<TimePeriodConfig> periods, AreaConfig area, ValidationResult result)
 	{
@@ -178,24 +178,8 @@ internal static class AreaRules
 		if (knownEntityIds is null)
 			return;
 
+		// Never an area error: the resolver takes these ids as written, so the room runs with that one dead.
 		foreach ((string field, string entityId) in EnumerateAreaEntities(area))
-			if (!knownEntityIds.Contains(entityId))
-				result.AddAreaError(area, $"“{field}” names '{entityId}', which Home Assistant does not know. Check it for typos, or remove it.");
-
-		// A media player or helper here may come and go. Unknown reads as neither on nor off at run time, so it
-		// neither holds nor blocks, and the room keeps running.
-		WarnUnknown(area, "Don't switch on while", area.IgnoreWhenOn, knownEntityIds, result);
-		WarnUnknown(area, "Don't switch off while", area.KeepLitWhenOn, knownEntityIds, result);
-	}
-
-	private static void WarnUnknown(
-		AreaConfig area,
-		string field,
-		List<string>? entities,
-		IReadOnlyCollection<string> knownEntityIds,
-		ValidationResult result)
-	{
-		foreach (string entityId in entities ?? [])
 			if (!knownEntityIds.Contains(entityId))
 				result.AddAreaWarning(area, $"“{field}” names '{entityId}', which Home Assistant does not know. Remove it there, or fix the id.");
 	}
@@ -222,7 +206,7 @@ internal static class AreaRules
 		}
 	}
 
-	/// <summary>The entities whose absence counts against the room, each with its field's label on the room page.</summary>
+	/// <summary>The entities a room names, each with its field's label on the room page.</summary>
 	private static IEnumerable<(string Field, string EntityId)> EnumerateAreaEntities(AreaConfig area)
 	{
 		foreach (string light in area.Lights ?? [])
@@ -240,6 +224,12 @@ internal static class AreaRules
 		foreach (LightLevelOverride light in area.LightLevels ?? [])
 			if (light.EntityId is { Length: > 0 } stated && stated.Trim() is { Length: > 0 } trimmed)
 				yield return ("Brightness and warmth", trimmed);
+
+		foreach (string blocker in area.IgnoreWhenOn ?? [])
+			yield return ("Don't switch on while", blocker);
+
+		foreach (string holder in area.KeepLitWhenOn ?? [])
+			yield return ("Don't switch off while", holder);
 	}
 
 	/// <summary>One settings block, whether it is the house defaults or one room's effective settings.</summary>
