@@ -269,8 +269,10 @@ cannot hold the house dark on somebody standing in it. The consequence is worth 
 house with no Away option never becomes away, and never runs the lights-off sweep. Set one up — with
 *Activate when no movement for* on it — to get that sweep.
 
-If the dropdown cannot be read at all, because the helper is missing or unavailable, the house reads
-as Normal and keeps managing its rooms. There is no fallback to the trackers.
+If the dropdown is unavailable, the house holds the mode it last read. If Home Assistant does not
+know it at all, the settings show an error and nothing runs until it is fixed. There is no fallback to
+the trackers. An unknown scene, *Activate while on* entity or reset sensor only warns: it never
+moves the house.
 
 ---
 
@@ -300,7 +302,7 @@ Illuminance only — a motion sensor that has said nothing for hours is a room n
 
 | Setting | What it does | Default | In the file |
 |---|---|---|---|
-| **Who lives here** | Whose phones are watched, so the dashboard can show who is home. Shown, never acted on — the house mode dropdown decides Home and Away. Empty means everyone Home Assistant knows, including people added later. | empty | `Persons` |
+| **Who lives here** | Whose phones are watched, so the dashboard can show who is home. Shown, never acted on — the house mode dropdown decides Home and Away. Empty means everyone Home Assistant knows, including people added later. A person Home Assistant does not know is left out; with nobody known, the house counts as home. | empty | `Persons` |
 | **Show the house as empty after** | How long everyone must be gone before the dashboard calls the house empty. Nothing is switched on the strength of it. | 5 min | `AwayDebounceMinutes` |
 | **Adaptive lighting** | The live on/off control, in the same "Master switch" section: pauses or resumes the entity named below. | on | *(live, not stored)* |
 | **Which switch** | The entity that pauses everything. Left at the default, the app's own enable switch in Home Assistant is used — turning that one off pauses the app, this page included. | the app's own switch | `KillSwitchEntity` |

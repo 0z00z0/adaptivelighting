@@ -278,37 +278,61 @@ public sealed class AreaEntityResolverTests
 		Assert.IsFalse(area!.LightsSupportColorTemp);
 	}
 
+	// Rooms are rebuilt on every reconnect, when sensors still read unavailable after a power cut or a restart.
 	[TestMethod]
-	public void An_Unavailable_Motion_Sensor_Is_Not_Discovered()
+	public void An_Unavailable_Or_Unknown_Motion_Sensor_Stays_In_Its_Room()
 	{
 		FakeHaContext ha = new FakeHaContext();
 		FakeAreaRegistry registry = new FakeAreaRegistry();
-		registry.Areas["a"] = ["light.l", "binary_sensor.dead", "binary_sensor.live"];
+		registry.Areas["a"] = ["light.l", "binary_sensor.dead", "binary_sensor.fresh", "binary_sensor.live", "binary_sensor.disabled"];
 		ha.SetState("light.l", "off");
 		ha.SetState("binary_sensor.dead", "unavailable", new() { ["device_class"] = "motion" });
+		ha.SetState("binary_sensor.fresh", "unknown", new() { ["device_class"] = "motion" });
 		ha.SetState("binary_sensor.live", "off", new() { ["device_class"] = "motion" });
 
 		Resolver(ha, registry).TryResolve(new AreaConfig { AreaId = "a" }, new AreaSettings(), out ResolvedArea? area, out _);
 
-		CollectionAssert.AreEqual(new[] { "binary_sensor.live" }, area!.MotionSensors.ToArray());
+		CollectionAssert.AreEquivalent(new[] { "binary_sensor.dead", "binary_sensor.fresh", "binary_sensor.live" }, area!.MotionSensors.ToArray(),
+			"a registry row with no state is still left out");
 	}
 
-	// Counting a permanently unavailable sensor would make the area ambiguous and cost it its lux gate.
 	[TestMethod]
-	public void A_Dead_Lux_Sensor_Does_Not_Make_The_Area_Ambiguous()
+	public void An_Unavailable_Lux_Sensor_Stays_In_Its_Room_And_Reads_As_No_Value()
 	{
 		FakeHaContext ha = new FakeHaContext();
 		FakeAreaRegistry registry = new FakeAreaRegistry();
 		registry.Areas["tilbygg"] = ["light.l", "binary_sensor.m", "sensor.annex_illuminance", "sensor.shelly_luminosity"];
 		ha.SetState("light.l", "off");
 		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
-		ha.SetState("sensor.annex_illuminance", "0.0", new() { ["device_class"] = "illuminance" });
+		ha.SetState("sensor.annex_illuminance", "40", new() { ["device_class"] = "illuminance" });
 		ha.SetState("sensor.shelly_luminosity", "unavailable", new() { ["device_class"] = "illuminance" });
 
 		bool ok = Resolver(ha, registry).TryResolve(new AreaConfig { AreaId = "tilbygg" }, new AreaSettings(), out ResolvedArea? area, out string? error);
 
 		Assert.IsTrue(ok, error);
-		CollectionAssert.AreEqual(new[] { "sensor.annex_illuminance" }, area!.LuxSensors.ToArray());
+		CollectionAssert.AreEquivalent(new[] { "sensor.annex_illuminance", "sensor.shelly_luminosity" }, area!.LuxSensors.ToArray());
+
+		LuxReader reader = new(ha, area.LuxSensors, TimeSpan.Zero, () => DateTimeOffset.UnixEpoch);
+		Assert.AreEqual(40, reader.Read(out int used, out int offered));
+		Assert.AreEqual((1, 2), (used, offered), "the unavailable one is offered and never read");
+	}
+
+	[TestMethod]
+	public void An_Unavailable_Motion_Group_Without_Its_Member_List_Does_Not_Double_Its_Sensors()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["a"] = ["light.l", "binary_sensor.all_motion", "binary_sensor.pir_a", "binary_sensor.pir_b"];
+		registry.Devices["binary_sensor.pir_a"] = "device_a";
+		registry.Devices["binary_sensor.pir_b"] = "device_b";
+		ha.SetState("light.l", "off");
+		ha.SetState("binary_sensor.all_motion", "unavailable", new() { ["device_class"] = "motion" });
+		ha.SetState("binary_sensor.pir_a", "unavailable", new() { ["device_class"] = "motion" });
+		ha.SetState("binary_sensor.pir_b", "unavailable", new() { ["device_class"] = "motion" });
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "a" }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEquivalent(new[] { "binary_sensor.pir_a", "binary_sensor.pir_b" }, area!.MotionSensors.ToArray());
 	}
 
 	// The area id is the last fallback, not the first: the registry is asked before it.
@@ -1450,8 +1474,8 @@ public sealed class AreaEntityResolverTests
 
 		AreaDiscovery found = Resolver(ha, registry).DiscoverArea("stue");
 
-		CollectionAssert.AreEquivalent(new[] { "sensor.lux_a", "sensor.lux_b" }, found.LuxSensors.ToArray(),
-			"the picker is how a household breaks this tie, so it must be shown both");
+		CollectionAssert.AreEquivalent(new[] { "sensor.lux_a", "sensor.lux_b", "sensor.dead" }, found.LuxSensors.ToArray(),
+			"the picker is how a household breaks this tie, so it must be shown all, as the engine would read them");
 	}
 
 	[TestMethod]

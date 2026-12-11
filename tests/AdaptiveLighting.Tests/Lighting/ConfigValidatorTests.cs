@@ -783,15 +783,40 @@ public sealed class ConfigValidatorTests
 	}
 
 	[TestMethod]
-	public void An_Unknown_Global_Entity_Is_A_Document_Error()
+	public void An_Unknown_Person_Warns_And_An_Unknown_House_Mode_Select_Stops_The_House()
 	{
-		// Asymmetric with the kill switch, which fails open and only warns.
+		AdaptiveLightingConfig person = Minimal();
+		person.Global.Persons = ["person.ghost"];
+
+		ValidationResult personResult = ConfigValidator.Validate(person, new ValidationContext { KnownEntityIds = ["input_boolean.real"], KnownAreaIds = ["stue"] });
+
+		Assert.IsTrue(personResult.IsValid, "a person nobody knows is left out of who is home, so the house still runs");
+		Assert.IsTrue(personResult.Warnings.Any(w => w.Contains("person.ghost", StringComparison.Ordinal)));
+
+		AdaptiveLightingConfig select = Minimal();
+		select.Global.HouseMode = new HouseModeConfig { Entity = "input_select.ghost", Options = [new() { Value = "Hjemme", Kind = ModeKind.Normal }] };
+
+		Assert.IsTrue(ConfigValidator.Validate(select, new ValidationContext { KnownEntityIds = ["input_boolean.real"], KnownAreaIds = ["stue"] })
+			.Errors.Any(e => e.Contains("input_select.ghost", StringComparison.Ordinal)),
+			"unreadable from the start, the house would run as Normal whatever mode it is in");
+	}
+
+	// A room switched off may be off because what it names is gone.
+	[TestMethod]
+	public void A_Switched_Off_Room_Is_Never_Called_Skipped_Or_Warned_About()
+	{
 		AdaptiveLightingConfig config = Minimal();
-		config.Global.Persons = ["person.ghost"];
+		config.Areas = [new() { Name = "Off", AreaId = "gone", Enabled = false, MotionSensors = ["binary_sensor.ghost"] }];
 
 		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["input_boolean.real"], KnownAreaIds = ["stue"] });
 
-		Assert.IsFalse(result.IsValid, "a watched person entity that does not exist is the house's problem, not one area's");
+		Assert.AreEqual(0, result.AreaErrors.Count);
+		Assert.AreEqual(0, result.AreaWarnings.Count);
+
+		config.Areas[0].Enabled = true;
+		result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["input_boolean.real"], KnownAreaIds = ["stue"] });
+		Assert.AreEqual(1, result.AreaErrors.Count, "the control: switched on, the same room is skipped");
+		Assert.AreEqual(1, result.AreaWarnings.Count);
 	}
 
 	[TestMethod]
@@ -1014,7 +1039,7 @@ public sealed class ConfigValidatorTests
 	}
 
 	[TestMethod]
-	public void Scene_MustBeASceneEntity_AndKnownWhenIdsAreGiven()
+	public void Scene_MustBeASceneEntity_AndAnUnknownOneWarns()
 	{
 		AdaptiveLightingConfig notScene = WithHouseMode();
 		notScene.Global.HouseMode!.OptionFor("Borte")!.Scene = "light.not_a_scene";
@@ -1022,8 +1047,9 @@ public sealed class ConfigValidatorTests
 
 		AdaptiveLightingConfig unknown = WithHouseMode();
 		unknown.Global.HouseMode!.OptionFor("Borte")!.Scene = "scene.ghost";
-		Assert.IsFalse(ConfigValidator.Validate(unknown, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] }).IsValid,
-			"a scene HA does not know is an error");
+		ValidationResult unknownResult = ConfigValidator.Validate(unknown, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] });
+		Assert.IsTrue(unknownResult.IsValid, "a scene HA does not know costs the scene, not the house");
+		Assert.IsTrue(unknownResult.Warnings.Any(w => w.Contains("scene.ghost", StringComparison.Ordinal)));
 
 		AdaptiveLightingConfig known = WithHouseMode();
 		known.Global.HouseMode!.OptionFor("Borte")!.Scene = "scene.borte";
@@ -1120,7 +1146,7 @@ public sealed class ConfigValidatorTests
 
 
 	[TestMethod]
-	public void ActivateWhileOn_WrongDomainWarns_UnknownErrors_ValidAccepted()
+	public void ActivateWhileOn_WrongDomainWarns_UnknownWarns_ValidAccepted()
 	{
 		AdaptiveLightingConfig wrongDomain = WithHouseMode();
 		wrongDomain.Global.HouseMode!.OptionFor("Borte")!.ActivateWhileOn = ["light.not_a_toggle"];
@@ -1131,8 +1157,9 @@ public sealed class ConfigValidatorTests
 
 		AdaptiveLightingConfig unknown = WithHouseMode();
 		unknown.Global.HouseMode!.OptionFor("Borte")!.ActivateWhileOn = ["input_boolean.ghost"];
-		Assert.IsFalse(ConfigValidator.Validate(unknown, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] }).IsValid,
-			"an ActivateWhileOn entity HA does not know is an error");
+		ValidationResult unknownResult = ConfigValidator.Validate(unknown, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] });
+		Assert.IsTrue(unknownResult.IsValid, "an ActivateWhileOn entity HA does not know never forces the mode, so it warns");
+		Assert.IsTrue(unknownResult.Warnings.Any(w => w.Contains("input_boolean.ghost", StringComparison.Ordinal)));
 
 		AdaptiveLightingConfig known = WithHouseMode();
 		known.Global.HouseMode!.OptionFor("Borte")!.ActivateWhileOn = ["input_boolean.sover"];
@@ -1140,12 +1167,13 @@ public sealed class ConfigValidatorTests
 	}
 
 	[TestMethod]
-	public void ResetPresenceSensors_MustBeKnown_AndGraceNonNegative()
+	public void ResetPresenceSensors_UnknownWarns_AndGraceNonNegative()
 	{
 		AdaptiveLightingConfig unknown = WithHouseMode();
 		unknown.Global.HouseMode!.OptionFor("Borte")!.ResetPresenceSensors = ["binary_sensor.ghost"];
-		Assert.IsFalse(ConfigValidator.Validate(unknown, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] }).IsValid,
-			"a reset presence sensor HA does not know is an error");
+		ValidationResult unknownResult = ConfigValidator.Validate(unknown, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] });
+		Assert.IsTrue(unknownResult.IsValid, "a reset presence sensor HA does not know never resets the mode, so it warns");
+		Assert.IsTrue(unknownResult.Warnings.Any(w => w.Contains("binary_sensor.ghost", StringComparison.Ordinal)));
 
 		AdaptiveLightingConfig negativeGrace = WithHouseMode();
 		negativeGrace.Global.HouseMode!.OptionFor("Borte")!.ResetPresenceGraceMinutes = -1;

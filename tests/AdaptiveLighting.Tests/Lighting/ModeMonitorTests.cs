@@ -861,6 +861,39 @@ public sealed class ModeMonitorTests
 		Assert.AreEqual(0, SelectCalls(rig.Ha, "Borte"), "already standing on Borte — no redundant switch");
 	}
 
+	// After a power cut every sensor reads unavailable, and the house must not go away because none of them can see.
+	[TestMethod]
+	public void NoMotionActivation_CountsNoQuietWhileEverySensorIsUnavailable()
+	{
+		Rig rig = Started(AwayActivatesOnNoMotion(30), periods: FlatPeriod(), motion: [Gang],
+			startAt: Evening, initialSelect: "Hjemme", seed: ha => ha.SetState(Gang, "unavailable"));
+
+		Advance(rig, TimeSpan.FromHours(7));
+		Assert.AreEqual(0, SelectCalls(rig.Ha, "Borte"), "no quiet is measured while nothing can see");
+
+		rig.Ha.SetState(Gang, "off");
+		Advance(rig, TimeSpan.FromMinutes(20));
+		Assert.AreEqual(0, SelectCalls(rig.Ha, "Borte"), "the quiet spell starts when a sensor answers");
+
+		Advance(rig, TimeSpan.FromMinutes(15));
+		Assert.AreEqual(1, SelectCalls(rig.Ha, "Borte"));
+	}
+
+	// NetDaemon's scheduler never runs a periodic job again once it has thrown.
+	[TestMethod]
+	public void A_House_Tick_That_Throws_Does_Not_Stop_The_Next_One()
+	{
+		Rig rig = Started(AwayActivatesOnNoMotion(30), periods: FlatPeriod(), motion: [Gang],
+			startAt: Evening, initialSelect: "Hjemme", seed: ha => ha.SetState(Gang, "off"));
+
+		rig.Ha.FailRead = id => id == Gang ? new InvalidOperationException("sensor read failed") : null;
+		Advance(rig, TimeSpan.FromMinutes(1));
+		rig.Ha.FailRead = null;
+
+		Advance(rig, TimeSpan.FromMinutes(40));
+		Assert.AreEqual(1, SelectCalls(rig.Ha, "Borte"), "the ticks after the one that threw still run the house");
+	}
+
 	[TestMethod]
 	public void NoMotionActivation_DoesNothingWhenNoMotionSensorsResolve()
 	{

@@ -370,7 +370,14 @@ the label. Either label the lights in Home Assistant, or clear the field, which 
 managing every light found.
 
 **Some rooms are listed as skipped.** A room that cannot be resolved is skipped and the rest keep
-running. The message says why and links to the room.
+running. The message says why and links to the room. A room switched off is never listed.
+
+**A room shows as failed.** The room is switched on but is not running: it could not be set up, or
+an error stopped it while starting. The dashboard and the room page show it as failed, and the (i)
+says why. The other rooms keep running. Fix the cause and save, or restart the app.
+
+**A sensor was offline after a power cut.** A motion or light-level sensor that is unavailable when
+the app starts stays in its room and is heard again as soon as it answers; nothing needs saving.
 
 **A room is listed as worth knowing.** It names an entity Home Assistant does not know, and the field
 it is in. The room runs without it, so a missing lamp does not light and a missing sensor reports

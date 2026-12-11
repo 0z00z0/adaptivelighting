@@ -296,6 +296,11 @@ the host. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not 
 - In *Don't switch on while* and *Don't switch off while*, an absent, `unavailable` or `unknown` entity is
   neither on nor off, so it neither holds nor blocks under either polarity: `IsOff` is not `!IsOn`. Both lists
   are read on every evaluation, so an entity that appears later takes effect without a restart.
+- In the house section an unknown person, house-mode scene, `ActivateWhileOn` entity or presence-reset sensor is a
+  warning. None can move the house by itself: an unknown `ActivateWhileOn` entity is not on, an unknown reset
+  sensor never fires, an unknown scene is a failed service call, and `PresenceMonitor` leaves an unknown person out
+  of who is home, so a list of only unknown people reads as home. An unknown house-mode select stays a document
+  error: with no reading since start, the house would run as Normal whatever mode it is in.
 - An area error is words only. Whether a room runs is `AreaEntityResolver.TryResolve`'s answer. An area that
   yields no lamps has no area error: the Home Assistant notification and the room page carry the resolver's reason.
 
@@ -415,7 +420,9 @@ arms a one-shot a second past it. `ModeMonitor` and every `AreaController` carry
 `SetsModeId`, the period helper and a lit room's levels all move at the boundary. Left to the tick alone, a
 house on a 300 s `CircadianTickSeconds` places a boundary up to five minutes late.
 
-`CircadianTickSeconds` still runs, and every tick re-asks. A table a save rebuilt and a clock a box corrected
+`CircadianTickSeconds` still runs, and every tick re-asks. NetDaemon's scheduler never runs a periodic job again
+once it has thrown, so the room's and the house's ticks catch and log an exception and carry on; the boundary
+one-shot already did. A table a save rebuilt and a clock a box corrected
 after an outage each re-arm within one tick and need no subscription of their own. A timer that never fires
 costs lateness, never correctness.
 
@@ -1266,8 +1273,17 @@ it can see, and the four bulbs stay lit. Nothing about that is visible from the 
 A wall switch that cuts a lamp's power leaves it `unavailable` in Home Assistant. Discovery keeps such a lamp,
 and an `unknown` one, as a member of its room (`AreaEntityResolver.HasState`); only a registry row with no state
 at all, a disabled or never-loaded entity, is left out. A room built while its only lamp is unpowered therefore
-runs, counts the lamp as not responding, and lights it on the first movement after power returns. Sensors keep
-the stricter `IsLive`, which drops both readings.
+runs, counts the lamp as not responding, and lights it on the first movement after power returns.
+
+Motion and light-level sensors take the same rule. NetDaemon rebuilds every room on reconnect, so after a power
+cut or a Home Assistant restart most sensors still read `unavailable` when the rooms are built; dropping them then
+left a room deaf until the next save. An unavailable sensor never reads as movement (`WhenTurnsOn` fires on `on`
+only) and never as a light value (`LuxReader` skips a state that is not a number), so keeping it costs nothing
+while it is silent. The dark-group hold-back below applies to motion and light-level groups too.
+
+While every motion sensor of the house reads `unavailable` or `unknown`, no-motion auto-away counts no quiet
+time: `HouseModeRules.EvaluateInactivityActivation` keeps the spell's start at now until one answers. Without
+that, a power cut would send the house away once the quiet time ran out.
 
 - Every lamp path takes the same rule: discovery, the include and exclude labels, the members promoted out of
   overlapping groups, the per-device folding and this app's light groups. An explicit lamp list was never
@@ -1299,10 +1315,10 @@ not use; no timer and no request is added.
 ### Silent sensors on the room page
 
 Lamplight's room page warns when a motion sensor of the room reads `unavailable` or `unknown`, and when a
-light-level sensor does, or has held one state for more than 24 hours. Discovery drops an unavailable sensor at
-resolution (`AreaEntityResolver.IsLive`), so a room keeps running on the others and nothing the engine publishes
-says one is missing; `AreaEntityResolver.DiscoverSilentSensors` asks the same discovery rules again without the
-live check, and an explicit sensor list in the document is read as it stands. The light-level rule reads
+light-level sensor does, or has held one state for more than 24 hours. The engine keeps a silent sensor and reads
+it as no movement and no value, so nothing it publishes says one is silent;
+`AreaEntityResolver.DiscoverSilentSensors` names them, and an explicit sensor list in the document is read as it
+stands. A switched-off room shows none of these warnings. The light-level rule reads
 `LastChanged` where `LuxReader.IsStale` reads `LastUpdated`: a sensor that keeps re-reporting one value is the case
 to catch here, and the engine's rule is right to leave a steady night reading alone. The state is read from Home
 Assistant on the page's one-second beat, so a warning clears as soon as the sensor answers.
@@ -1610,6 +1626,25 @@ Letting the `[NetDaemonApp]` bootstrap throw on a bad document would make the fa
 `ApplicationState.Error` has been disposed along with its DI scope and its `IHaContext`, leaving the host
 holding a dead connection and no way to rebuild. The browser could then save a corrected file and still not
 start the engine, which is the one thing the feature exists for.
+
+### A room that fails costs that room, and says so
+
+`LightingOrchestrator.Failures` lists the switched-on rooms that are not running: resolution failed, or building
+or starting the room threw. Building and starting are guarded per room; a room whose start threw is disposed, so
+nothing of it keeps listening. `LightingEngineHost.RoomRunOf` is the one question the pages ask: running, failed
+with its reason, or neither. Neither is no fault: the engine is down, or the room is switched off, excluded or
+unknown.
+
+- The dashboard (both designs) shows one notice per failed room with the reason behind the (i), and Lamplight's
+  tile reads failed. The room page shows the same notice in place of "will be skipped".
+- After every rebuild `AreaSnapshotCache` drops the card of each room that is not running, and ignores a late
+  report for a failed one, so no page shows a failed room's last card.
+- A switched-off room is no failure anywhere: the validator checks none of its references, so it is never called
+  skipped or warned about, the room page shows no sensor, lamp or battery warning for it, and it is never in the
+  notification. It may be off because its hardware is gone.
+
+An engine whose start throws anyway is disposed before the host reports the fault, or its rooms would keep
+commanding lights while the house reads as stopped.
 
 ### Reporting a room that cannot be set up
 
@@ -2932,8 +2967,8 @@ document settles on what both surfaces already show.
 - A light told to fade to where it already is visibly restarts the fade.
 - Three availability predicates exist and are not one: `IsAvailable` drops a null state and
   `unavailable` but keeps `unknown`; `AsUsableState` drops `unknown` too, so a house-mode select sitting on
-  `unknown` classifies as no mode; `AreaEntityResolver.IsLive` also drops it for sensors, because a sensor that
-  has never reported is indistinguishable from absent. A lamp on `unknown` stays in its room.
+  `unknown` classifies as no mode; room discovery keeps both, for lamps and sensors alike, and drops only an
+  entity with no state at all.
 - `IsOff` is not `!IsOn`. Both are false for an unavailable entity.
 - In `LightAudit`, accusing words match whole underscore-separated segments while excusing words match
   substrings — Norwegian buries them in compounds, and bare `oven` means "above".

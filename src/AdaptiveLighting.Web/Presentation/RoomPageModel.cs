@@ -228,6 +228,9 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 	/// <summary>This room's newest report from the engine.</summary>
 	public AreaSnapshot? Snapshot { get; private set; }
 
+	/// <summary>Why this switched-on room is not running, or <c>null</c> while it runs or is switched off.</summary>
+	public string? RoomFailure { get; private set; }
+
 	/// <summary>Whether a report has arrived at all.</summary>
 	public bool HasReport => Snapshot is not null;
 
@@ -312,13 +315,13 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 	public bool IsOverdue => Snapshot is { } snapshot && RoomFacts.IsOverdue(snapshot, Now);
 
 	/// <summary>How many of the room's lights have stopped answering, when any have.</summary>
-	public string? NotResponding => Snapshot is { } snapshot ? RoomFacts.NotResponding(snapshot) : null;
+	public string? NotResponding => IsEnabled && Snapshot is { } snapshot ? RoomFacts.NotResponding(snapshot) : null;
 
 	/// <summary>The room's motion and light-level sensors that have gone silent, one entry per kind.</summary>
 	public IReadOnlyList<SensorWarning> SensorWarnings { get; private set; } = [];
 
 	/// <summary>One sentence per motion sensor with a low battery.</summary>
-	public IReadOnlyList<string> LowBatteries => Snapshot is { } snapshot ? RoomFacts.LowBatteries(snapshot, NameOf) : [];
+	public IReadOnlyList<string> LowBatteries => IsEnabled && Snapshot is { } snapshot ? RoomFacts.LowBatteries(snapshot, NameOf) : [];
 
 	/// <summary>The facts table beside the header.</summary>
 	public IReadOnlyList<RoomFact> Facts =>
@@ -1578,6 +1581,9 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 		StillState before = Still;
 
 		Snapshot = _cache.Find(room.Key);
+		RoomFailure = IsEnabled && _engine.RoomRunOf(room.Key) is { Run: RoomRun.Failed } failed
+			? failed.Reason ?? "It could not be set up."
+			: null;
 
 		// Resolved here and never taken from the snapshot's PeriodName: the levels table has to be right for a
 		// room that has never reported, and a stale snapshot would leave the now badge on last night's period.
@@ -1602,7 +1608,8 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 			Schedule.PeriodHoldRule(_engine)).Period;
 
 		_daylightLux = _catalog.LuxOf(DaylightSensorId);
-		SensorWarnings = ReadSensorWarnings(room);
+		// A room switched off may be off because its sensors are gone, so it warns about none.
+		SensorWarnings = IsEnabled ? ReadSensorWarnings(room) : [];
 
 		// Asked of the engine on the ticker, not composed here, so a room that falls under somebody's hand while
 		// the page sits open has its Test buttons closed within the second.
@@ -1616,8 +1623,8 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 
 	/// <summary>Motion sensors reading unavailable or unknown, and light-level sensors doing that or holding one state
 	/// past <see cref="RoomFacts.LightSensorStuckAfter"/>.</summary>
-	// The silent list carries the discovered sensors the engine dropped at resolution; the resolved list carries the
-	// ones it still reads, which are the only ones a stuck value can be found on.
+	// The silent list carries the silent sensors discovery or the document names; the resolved list carries the ones
+	// the engine reads, which are the only ones a stuck value can be found on.
 	private List<SensorWarning> ReadSensorWarnings(AreaConfig room)
 	{
 		AreaEntities silent = _catalog.SilentSensorsOf(room, Document.Global);
@@ -1653,6 +1660,7 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 	// belongs here.
 	private StillState Still => new(
 		Snapshot,
+		RoomFailure,
 		ActivePeriodId,
 		_daylightLux,
 		TestRefusal,
@@ -1663,6 +1671,7 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 
 	private readonly record struct StillState(
 		AreaSnapshot? Snapshot,
+		string? RoomFailure,
 		string? ActivePeriodId,
 		double? DaylightLux,
 		string? TestRefusal,

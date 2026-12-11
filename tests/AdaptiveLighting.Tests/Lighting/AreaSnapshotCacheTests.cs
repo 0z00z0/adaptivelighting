@@ -3,12 +3,15 @@ using System.Reactive.Subjects;
 using System.Text.Json;
 
 using AdaptiveLighting.Abstractions;
+using AdaptiveLighting.Configuration;
 using AdaptiveLighting.Engine;
 using AdaptiveLighting.Ha;
+using AdaptiveLighting.Hosting;
 using AdaptiveLighting.Web.Services;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Reactive.Testing;
 
 using NetDaemon.HassModel;
 using NetDaemon.HassModel.Entities;
@@ -198,5 +201,59 @@ public sealed class AreaSnapshotCacheTests
 		Assert.AreEqual(2, log.Count, "the room itself moved");
 
 		await cache.StopAsync(CancellationToken.None);
+	}
+
+	[TestMethod]
+	public async Task A_Room_That_Fails_At_A_Rebuild_Loses_Its_Card()
+	{
+		string directory = Path.Combine(Path.GetTempPath(), $"lighting-tests-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(directory);
+
+		try
+		{
+			FakeHaContext ha = new();
+			ha.SetState("light.lounge", "off");
+
+			LightingEngineHost host = new(
+				new LightingConfigStore(Path.Combine(directory, "AdaptiveLighting.yaml"), NullLogger<LightingConfigStore>.Instance),
+				NullLoggerFactory.Instance);
+
+			TestScheduler scheduler = new();
+			scheduler.AdvanceTo(new DateTimeOffset(2026, 1, 15, 20, 0, 0, TimeSpan.Zero).Ticks);
+			host.Attach(ha, new FakeHaRegistry(), scheduler);
+
+			await using ServiceProvider provider = new ServiceCollection().AddSingleton<IHaContext>(ha).BuildServiceProvider();
+			AreaSnapshotCache cache = new(
+				provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<AreaSnapshotCache>.Instance, new ActivityLog(), host);
+			await cache.StartAsync(CancellationToken.None);
+
+			AdaptiveLightingConfig config = new()
+			{
+				ConfigName = "Adaptive lighting [test]",
+				Periods = [new TimePeriodConfig { Id = "period_001", Name = "day", Start = "06:00", BrightnessPct = 80, ColorTempKelvin = 3500 }],
+				Areas = [new AreaConfig { Name = "Lounge", Id = "room_001", Lights = ["light.lounge"] }]
+			};
+
+			Assert.AreEqual(SaveStatus.Saved, host.Save(config).Status);
+
+			// The engine's reports reach the cache through Home Assistant, so each one sent is raised back.
+			foreach ((string type, object? data) in ha.SentEvents.ToList())
+				ha.RaiseEvent(type, data);
+
+			Assert.IsNotNull(cache.Find("room_001"), "a running room has its card");
+
+			config.Areas[0].Lights = [];
+			host.Save(config);
+
+			Assert.AreEqual(RoomRun.Failed, host.RoomRunOf("room_001").Run);
+			Assert.IsNull(cache.Find("room_001"), "the card of a room that is not running goes at the rebuild");
+
+			await cache.DisposeAsync();
+			host.Dispose();
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
 	}
 }

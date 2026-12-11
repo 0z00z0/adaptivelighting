@@ -51,6 +51,20 @@ public sealed record SaveResult(SaveStatus Status, ValidationResult Validation, 
 	public bool Written => Status is SaveStatus.Saved;
 }
 
+/// <summary>Whether one room is running. <see cref="NotRunning"/> is no fault of the room: engine down, room off, excluded or unknown.</summary>
+public enum RoomRun
+{
+	Running,
+	Failed,
+	NotRunning
+}
+
+/// <summary>A room's <see cref="RoomRun"/>, with the reason when it failed.</summary>
+public sealed record RoomRunState(RoomRun Run, string? Reason = null)
+{
+	public static readonly RoomRunState NotRunning = new(RoomRun.NotRunning);
+}
+
 /// <summary>Owns the running <see cref="LightingOrchestrator"/> for this host, and is the only thing allowed to replace it.</summary>
 /// <remarks>
 ///     A bad document never throws out of here. An app put into <c>ApplicationState.Error</c> is disposed along with
@@ -205,6 +219,23 @@ public sealed class LightingEngineHost : IDisposable
 			// A save clears the old orchestrator's list in place.
 			lock (_gate)
 				return _orchestrator?.Areas.Count(area => area.Enabled) ?? 0;
+		}
+	}
+
+	/// <summary>Whether the room filed under <paramref name="roomKey"/> (<see cref="AreaConfig.Key"/>) is running, failed, or neither.</summary>
+	public RoomRunState RoomRunOf(string? roomKey)
+	{
+		lock (_gate)
+		{
+			if (roomKey is not { Length: > 0 } key || _orchestrator is not { } running)
+				return RoomRunState.NotRunning;
+
+			if (running.Areas.FirstOrDefault(area => string.Equals(area.RoomKey, key, StringComparison.OrdinalIgnoreCase)) is { } area)
+				return area.Enabled ? new RoomRunState(RoomRun.Running) : RoomRunState.NotRunning;
+
+			return running.Failures.FirstOrDefault(failure => string.Equals(failure.Key, key, StringComparison.OrdinalIgnoreCase)) is { } failed
+				? new RoomRunState(RoomRun.Failed, failed.Problem)
+				: RoomRunState.NotRunning;
 		}
 	}
 
@@ -708,6 +739,8 @@ public sealed class LightingEngineHost : IDisposable
 
 		StopCore();
 
+		LightingOrchestrator? starting = null;
+
 		try
 		{
 			IStatePublisher publisher = new HaStatePublisher(_ha, _loggerFactory.CreateLogger<HaStatePublisher>());
@@ -715,7 +748,7 @@ public sealed class LightingEngineHost : IDisposable
 			if (_roomHistory is not null)
 				publisher = new HistoryTrackingPublisher(publisher, _roomHistory, RoomHistoryLive());
 
-			LightingOrchestrator orchestrator = new(
+			LightingOrchestrator orchestrator = starting = new(
 				_ha,
 				_registry,
 				_scheduler,
@@ -739,6 +772,7 @@ public sealed class LightingEngineHost : IDisposable
 			orchestrator.Start();
 
 			_orchestrator = orchestrator;
+			starting = null;
 			Fault = null;
 			LastStartedUtc = DateTimeOffset.UtcNow;
 
@@ -755,7 +789,9 @@ public sealed class LightingEngineHost : IDisposable
 		catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
 		{
 			// Broad on purpose: a narrower filter lets an exception from mode construction escape to the Blazor circuit,
-			// where the save renders nothing at all.
+			// where the save renders nothing at all. A half-started engine would keep commanding rooms while the
+			// house reads as stopped.
+			starting?.Dispose();
 			StopCore();
 			Fault = $"Adaptive lighting could not start: {exception.Message}";
 			_logger.LogError(exception, "The lighting engine failed to start.");

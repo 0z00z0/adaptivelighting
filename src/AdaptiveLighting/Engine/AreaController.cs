@@ -767,7 +767,7 @@ public sealed class AreaController : IDisposable
 
 		_subscriptions.Add(_scheduler.SchedulePeriodic(
 			TimeSpan.FromSeconds(_global.CircadianTickSeconds),
-			OnTick));
+			TickGuarded));
 
 		// First, so the room's opening report already says how each group stands.
 		foreach (GroupPart group in _groups)
@@ -1439,6 +1439,19 @@ public sealed class AreaController : IDisposable
 
 		Enter(AreaState.SceneHold, TransitionReason.SceneHold);
 		Publish(TransitionReason.SceneHold);
+	}
+
+	// NetDaemon's scheduler never runs a periodic job again once it has thrown, so one bad tick would stop the room.
+	private void TickGuarded()
+	{
+		try
+		{
+			OnTick();
+		}
+		catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
+		{
+			_logger.LogError(exception, "{Area}: the periodic check threw; it runs again at the next tick.", Name);
+		}
 	}
 
 	/// <summary>The area's re-evaluation of the world, at <c>CircadianTickSeconds</c> and at every boundary.</summary>

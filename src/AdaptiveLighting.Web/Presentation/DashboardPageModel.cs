@@ -113,6 +113,8 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 
 		HouseBarState before = HouseBar;
 
+		// A rebuild drops the cards of rooms not running without a report to say so.
+		_snapshots = _cache.Snapshots;
 		ReadHouseState();
 		ReadBoard();
 
@@ -361,6 +363,15 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	/// not missing.</summary>
 	public IReadOnlyList<RoomTile> Rooms => _roomTiles;
 
+	/// <summary>The switched-on rooms that should be running and are not, each with its reason.</summary>
+	public IReadOnlyList<RoomTile> FailedRooms { get; private set; } = [];
+
+	/// <summary>Whether a switched-on room could still report; with every one failed, nothing is starting up.</summary>
+	public bool AwaitsReports => FailedRooms.Count == 0 || _roomTiles.Count > FailedRooms.Count;
+
+	private string? FailureOf(RoomView room) =>
+		_engine.RoomRunOf(room.Key) is { Run: RoomRun.Failed } failed ? failed.Reason ?? "It could not be set up." : null;
+
 	// ---- reading ---------------------------------------------------------------------------------------
 
 	/// <summary>Re-reads the page the moment the commissioning board's save lands, ahead of the next beat.</summary>
@@ -402,8 +413,9 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 		_roomTiles =
 		[
 			.. _rooms.Where(room => room.IsEnabled)
-				.Select(room => new RoomTile(room.Name, room.AreaId, RoomLamp.Of(_cache.Find(room.Key)), room.Key))
+				.Select(room => new RoomTile(room.Name, room.AreaId, RoomLamp.Of(_cache.Find(room.Key)), room.Key, FailureOf(room)))
 		];
+		FailedRooms = [.. _roomTiles.Where(tile => tile.Failure is not null)];
 		Window = BoardWindow.Around(Now, BoardView.LookBack, BoardView.LookAhead);
 		Ticks = Window.Ticks;
 		NowPercent = Math.Clamp(Window.PercentAt(Now), 0, 100);

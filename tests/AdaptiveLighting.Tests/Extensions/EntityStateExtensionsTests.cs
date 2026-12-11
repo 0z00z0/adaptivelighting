@@ -99,11 +99,11 @@ public sealed class EntityStateExtensionsTests
 	}
 
 	[TestMethod]
-	public void IsAvailable_Matches_IsLive_Null_And_Unavailable_Only()
+	public void IsAvailable_Drops_Null_And_Unavailable_Only()
 	{
 		Assert.IsFalse(((EntityState?)null).IsAvailable(), "a null state is not a device");
 		Assert.IsFalse(State("unavailable").IsAvailable());
-		Assert.IsTrue(State("unknown").IsAvailable(), "unknown is deliberately not treated as unavailable (matches IsLive)");
+		Assert.IsTrue(State("unknown").IsAvailable(), "unknown is not treated as unavailable");
 		Assert.IsTrue(State("on").IsAvailable());
 	}
 

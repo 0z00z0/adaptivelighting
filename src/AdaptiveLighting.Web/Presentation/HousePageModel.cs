@@ -554,7 +554,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 			states[area] = snapshot.State;
 
-			if (RoomFacts.LowBatteries(snapshot, _catalog.FriendlyNameOrId) is { Count: > 0 } low)
+			if (IsEnabled(area) && RoomFacts.LowBatteries(snapshot, _catalog.FriendlyNameOrId) is { Count: > 0 } low)
 				batteries[area] = low;
 		}
 

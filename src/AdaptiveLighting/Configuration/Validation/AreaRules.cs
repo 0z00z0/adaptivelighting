@@ -41,8 +41,12 @@ internal static class AreaRules
 
 		foreach (AreaConfig area in config.Areas)
 		{
-			ValidateSettings(area.DisplayName, area.Effective(config.Defaults), result);
-			ValidateReferences(area, knownEntityIds, knownAreaIds, result);
+			AreaSettings effective = area.Effective(config.Defaults);
+			ValidateSettings(area.DisplayName, effective, result);
+
+			// A room switched off may be off because what it names is gone, so it is never called skipped or warned about.
+			if (effective.Enabled)
+				ValidateReferences(area, knownEntityIds, knownAreaIds, result);
 			ValidateLevelRows(config.Periods, $"[{area.DisplayName}]", area.Levels, result);
 			ValidateLightLevels(config.Periods, area, result);
 		}

@@ -23,6 +23,7 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 	private readonly ILogger<AreaSnapshotCache> _logger;
 	private readonly ActivityLog _activity;
 	private readonly DocumentCache? _documents;
+	private readonly LightingEngineHost? _engine;
 	private readonly ConcurrentDictionary<string, AreaSnapshot> _snapshots = new(StringComparer.Ordinal);
 	private readonly Subject<AreaSnapshot> _changes = new();
 
@@ -30,6 +31,7 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 	// throws on a sync dispose. This class implements no IDisposable so there is no sync path to here.
 	private AsyncServiceScope? _scope;
 	private IDisposable? _subscription;
+	private IDisposable? _rebuilds;
 
 	/// <summary>Creates the cache. Nothing is subscribed until <see cref="StartAsync"/>.</summary>
 	/// <param name="activity">
@@ -42,6 +44,7 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 		_scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 		_activity = activity ?? throw new ArgumentNullException(nameof(activity));
+		_engine = engine;
 		_documents = engine is null ? null : new DocumentCache(engine, NullLogger<DocumentCache>.Instance);
 	}
 
@@ -73,6 +76,8 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 
 	public Task StartAsync(CancellationToken cancellationToken)
 	{
+		_rebuilds = _engine?.Notices.SubscribeSafe((EngineNotice _) => DropRoomsNotRunning(), _logger);
+
 		// A web UI that cannot subscribe is a degraded UI, not a dead host: the NetDaemon side keeps running.
 		try
 		{
@@ -109,6 +114,8 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 	{
 		_subscription?.Dispose();
 		_subscription = null;
+		_rebuilds?.Dispose();
+		_rebuilds = null;
 
 		if (_scope is { } scope)
 		{
@@ -121,6 +128,10 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 	{
 		AreaSnapshot? snapshot = @event.Data?.ToSnapshot();
 		if (snapshot is null)
+			return;
+
+		// A report the replaced engine sent before the rebuild can land after the drop below.
+		if (_engine?.RoomRunOf(snapshot.RoomKey).Run is RoomRun.Failed)
 			return;
 
 		if (snapshot.TestingPeriodId is { Length: > 0 } tested && PeriodName(tested) is { } name)
@@ -137,6 +148,17 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 			_activity.Record(snapshot);
 
 		_changes.OnNext(snapshot);
+	}
+
+	// After every rebuild, so a room that failed or left shows no card from the engine before.
+	internal void DropRoomsNotRunning()
+	{
+		if (_engine is not { } engine)
+			return;
+
+		foreach (string key in _snapshots.Keys)
+			if (engine.RoomRunOf(key).Run is not RoomRun.Running)
+				_snapshots.TryRemove(key, out _);
 	}
 
 	private string? PeriodName(string periodId) => _documents?.Read()?.Periods.ByKey(periodId)?.Name;

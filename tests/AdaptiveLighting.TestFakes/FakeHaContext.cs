@@ -100,9 +100,15 @@ public sealed class FakeHaContext : IHaContext
 
 	public IObservable<StateChange> StateAllChanges() => _changes;
 
+	/// <summary>An exception to throw instead of answering a read of the given entity, or <c>null</c> to answer.</summary>
+	public Func<string, Exception?>? FailRead { get; set; }
+
 	public EntityState? GetState(string entityId)
 	{
 		StateReads++;
+
+		if (FailRead?.Invoke(entityId) is { } failure)
+			throw failure;
 
 		if (StateReadBudget is int budget && StateReads > budget)
 			throw new InvalidOperationException(

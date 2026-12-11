@@ -52,6 +52,16 @@ else if (!_model.EngineIsRunning && _model.HasData)
 	</div>
 }
 
+@foreach (RoomTile failed in _model.FailedRooms)
+{
+	<div class="notice bad info-host" @key="failed.Key">
+		<span class="info-line">
+			<strong><a href="@HouseView.RoomHref(failed.AreaId)">@failed.Name</a> failed</strong>
+			<InfoPopover Label="Failed" Severity="InfoSeverity.Bad">@failed.Failure</InfoPopover>
+		</span>
+	</div>
+}
+
 @* The empty states, in precedence order: a broken connection and a stopped engine are answered before the
    first-run state, so neither is dressed up as onboarding. *@
 @if (!_model.HasData && !_model.EngineIsAttached)
@@ -81,7 +91,7 @@ else if (_model.AwaitingRoomChoice)
 	   renders the live board. CommissioningBoard owns the draft and its single Save, so it stays off the clock. *@
 	<CommissioningBoard People="_model.People" Committed="_model.OnCommissioned" />
 }
-else if (!_model.HasData)
+else if (!_model.HasData && _model.AwaitsReports)
 {
 	<div class="empty info-host">
 		<strong>
@@ -89,6 +99,10 @@ else if (!_model.HasData)
 			<InfoPopover Label="Starting up">Waiting for the first report from the rooms. This normally takes a few seconds.</InfoPopover>
 		</strong>
 	</div>
+}
+else if (_model.Lanes.Count == 0 && !_model.AwaitsReports)
+{
+	@* Every switched-on room failed, and says so above. *@
 }
 else if (_model.Lanes.Count == 0)
 {

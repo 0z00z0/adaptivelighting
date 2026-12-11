@@ -149,7 +149,11 @@ Each arrow names the setting that drives it.
 
 ## When something is wrong
 
-- **A room that cannot be resolved is skipped and the rest keep running.** The message says why.
+- **A room that cannot be resolved is skipped and the rest keep running.** The message says why, and
+  the dashboard and room page show the room as failed. A room switched off is never reported.
+- **One room's error costs that room.** An unexpected error in one room, or in one periodic check,
+  does not stop the house or the next check.
+- **A sensor offline at start-up stays in its room** and is heard again once it answers.
 - **An entity Home Assistant does not know only warns.** The room runs without it, and the message
   names the field.
 - **A problem with the document itself** stops the engine commanding anything and posts a Home
