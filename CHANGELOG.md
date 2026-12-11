@@ -12,6 +12,9 @@ against each other.
 
 ## [Unreleased]
 
+- House modes: a line under *Set by* names the mode in force, what set it (Home Assistant, adaptive lighting, adaptive lighting after no movement, or the entity holding it) and since when, with a yellow (i) when nothing will end that mode by itself.
+- House modes: each option shows only the settings its kind uses; a value its kind does not use stays stored. *Reset on movement* is never, any motion sensor or specific sensors, the delay reads "Do not reset during the first 15 min after changing to this mode" with presets and a stepper, and *Switch to this mode after no movement* is off or after a time with presets.
+- House modes: *What each mode does* is read-only, so each time is edited in one place, and it no longer says a mode lasts "until you switch the house back yourself" when a period or reset ends it. Sleep and Guest name their no-movement switch, and endings read "Ends on movement. Not in the first 15 min." The fold header writes "after 6 h without movement" and does not repeat a name that is its kind.
 - The house-mode page no longer says the dropdown has drifted on a correctly set-up house. An option the dropdown offers with no row of its own counts as Normal; only a row the dropdown no longer offers is drift.
 - A house a person put on Sleep, Away or Guest stays there through a quiet spell. The no-movement rule switches the house only while it is on Normal.
 - The sun entity setting is gone from the house page in both designs; the house always reads `sun.sun`. A `SunEntity` key in an old file loads without a warning and the next save drops it.

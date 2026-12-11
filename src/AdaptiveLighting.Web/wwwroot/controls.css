@@ -845,15 +845,6 @@
 	color: var(--ink-2);
 }
 
-/* The label around the box only, so the (i) beside it can stay outside the label. Same gap as the
-   .housemode-field-label it sits in, whose weight, size and colour it inherits. */
-.housemode-check {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	cursor: pointer;
-}
-
 .housemode-resets {
 	display: flex;
 	flex-direction: column;
@@ -880,14 +871,45 @@
 	width: 100%;
 }
 
-.housemode-grace {
+/* ---- house-mode choices, delay and status line ---- */
+.housemode-choice {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.35rem;
+	flex-wrap: wrap;
+	gap: 0.15rem 0.75rem;
 }
 
-.housemode-grace .cell.num {
-	width: 4.5rem;
+.housemode-delay {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--ink);
+	line-height: 1.9;
+}
+
+/* .tok-pop stretches every button to a row; the stepper's three keep their own shape. */
+.minutes-link-step {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.3rem 0.6rem;
+	border-top: 1px solid var(--line);
+	margin-top: 0.2rem;
+}
+
+.minutes-link-step .stepper button {
+	display: inline-flex;
+	width: auto;
+}
+
+.tok-pop .minutes-link-done {
+	display: inline-flex;
+	width: auto;
+	font-family: var(--font-body);
+}
+
+.housemode-status {
+	margin: 0 0 0.4rem;
 }
 
 /* ---- house-mode option folds ----
