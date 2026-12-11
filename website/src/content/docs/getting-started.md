@@ -76,7 +76,8 @@ app.UseAdaptiveLighting();          // assets, antiforgery, the Blazor endpoint
 
 Everything around those two lines is the ordinary NetDaemon host boilerplate — reading Home
 Assistant's own `Host`/`Port`/`Token` from `appsettings.json`, registering the app model, running
-the host. The sample carries a working copy in full; a project built from the official template
+the host. Call `AddAdaptiveLighting()` after `UseNetDaemonRuntime()`: it swaps NetDaemon's
+connection retry, which waits up to 80 s, for one every 5 s. The sample carries a working copy in full; a project built from the official template
 already has it.
 
 One more class hands the engine its Home Assistant connection — the whole of

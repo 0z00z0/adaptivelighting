@@ -7,6 +7,7 @@
 @inject DocumentCache Documents
 @inject ModeService Service
 @inject HaCatalog Catalog
+@inject RecordedLevels Recorded
 @inject ILogger<Dashboard> Logger
 
 @* The layout rules live in BoardView so a test can hold them, and everything this page knows and does lives in
@@ -291,6 +292,47 @@ else
 		</div>
 	</section>
 
+	<section class="rooms">
+		<h2 class="board-title info-host">
+			<span class="info-line">Rooms
+				@if (_model.Rooms.Any(room => _model.GraphOf(room) is not null))
+				{
+					<InfoPopover Label="Room graphs">@RoomGraph.Help</InfoPopover>
+				}
+			</span>
+		</h2>
+		<div class="room-tiles">
+			@foreach (RoomTile room in _model.Rooms)
+			{
+				<a class="room-tile @(room.Lamp.IsLit && room.Failure is null ? "room-tile-lit" : null)" href="@HouseView.RoomHref(room.AreaId)" @key="room.Key">
+					<b>@room.Name</b>
+					<span class="room-tile-level">
+						@if (room.Failure is not null)
+						{
+							<span>failed</span>
+						}
+						else if (!room.Lamp.IsLit)
+						{
+							<span>off</span>
+						}
+						else
+						{
+							<span>@(room.Lamp.BrightnessPct is { } pct ? $"{pct} %" : "lit")</span>
+							@if (room.Lamp.Kelvin is { } kelvin)
+							{
+								<small>@kelvin K</small>
+							}
+						}
+					</span>
+					@if (room.Failure is null && _model.GraphOf(room) is { } graph)
+					{
+						<RoomGraphView Graph="graph" />
+					}
+				</a>
+			}
+		</div>
+	</section>
+
 	@if (_model.HiddenRooms is { } hidden)
 	{
 		<p class="rooms-off">
@@ -350,7 +392,7 @@ else
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
-		_model = new DashboardPageModel(Cache, Log, Engine, Documents, Service, Catalog, Logger, work => InvokeAsync(work));
+		_model = new DashboardPageModel(Cache, Log, Engine, Documents, Service, Catalog, Logger, work => InvokeAsync(work), Recorded);
 		_model.Changed += StateHasChanged;
 		_model.Start();
 	}

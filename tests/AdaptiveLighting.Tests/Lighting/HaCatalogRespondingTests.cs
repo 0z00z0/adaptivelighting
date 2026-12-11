@@ -21,6 +21,25 @@ public sealed class HaCatalogRespondingTests
 			"a switch came back with no areas, so the room page must not say it is waiting for Home Assistant");
 	}
 
+	// The catalog lives as long as the browser tab, so a refusal during a restart must not outlive the restart.
+	[TestMethod]
+	public void A_Refusal_During_A_Restart_Clears_At_The_Next_Check()
+	{
+		FakeHaContext ha = new();
+		ha.SetState("switch.test_switch", "off", new() { ["friendly_name"] = "Test switch" });
+		RecoveringHaRegistry registry = new();
+		HaCatalog catalog = new(ha, registry, NullLoggerFactory.Instance);
+		GlobalConfig global = new();
+
+		catalog.LightCountIn("test_area", global);
+		Assert.IsFalse(catalog.IsHomeAssistantReady, "the registry refused while Home Assistant restarted");
+
+		registry.IsDown = false;
+
+		Assert.IsTrue(catalog.IsHomeAssistantResponding(global),
+			"Home Assistant is back, so the page must stop saying it is waiting without a reload");
+	}
+
 	[TestMethod]
 	public void A_House_That_Returns_Nothing_Is_Not_Responding()
 	{

@@ -137,6 +137,9 @@ public sealed class HaCatalog
 	{
 		ArgumentNullException.ThrowIfNull(global);
 
+		// Every read below lowers it again on a throw; nothing else raises it, and the catalog outlives a restart.
+		IsHomeAssistantReady = true;
+
 		int areas = Areas(global).Count;
 		int lightLevelSensors = EntitiesWithDeviceClass("sensor", [global.IlluminanceDeviceClass]).Count;
 		int switches = EntitiesInDomains("input_boolean", "switch").Count;

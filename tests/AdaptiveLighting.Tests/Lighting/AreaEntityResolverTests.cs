@@ -1341,6 +1341,166 @@ public sealed class AreaEntityResolverTests
 		CollectionAssert.AreEqual(new[] { "binary_sensor.keep" }, area.MotionSensors.ToArray());
 	}
 
+	// ===================== a left-out lamp inside a Home Assistant light group =====================
+
+	// Every bulb the room's entries stand for: what the fan-out commands and the shared-lamp audit reads.
+	private static string[] CommandedBulbs(ResolvedArea area, AreaEntityResolver resolver) =>
+		[.. area.Lights.SelectMany(entry => resolver.LeavesOf(entry)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+	[TestMethod]
+	public void A_Group_Holding_A_Left_Out_Lamp_Is_Replaced_By_Its_Other_Lamps()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["stue"] = ["light.stue_alle", "light.a", "light.b", "light.c", "light.vegg", "binary_sensor.m"];
+		ha.SetState("light.stue_alle", "off", new() { ["entity_id"] = new[] { "light.a", "light.b", "light.c" } });
+		ha.SetState("light.vegg", "off", new() { ["entity_id"] = new[] { "light.v1", "light.v2" } });
+		foreach (string lamp in new[] { "light.a", "light.b", "light.c", "light.v1", "light.v2" })
+			ha.SetState(lamp, "off");
+		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = Resolver(ha, registry);
+		Assert.IsTrue(resolver.TryResolve(
+			new AreaConfig { AreaId = "stue", ExcludeEntities = ["light.b"] }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+
+		CollectionAssert.AreEquivalent(new[] { "light.a", "light.c", "light.vegg" }, area!.Lights.ToArray(),
+			"the group would switch the left-out lamp, so its other lamps go on their own; a clean group stays whole");
+		CollectionAssert.DoesNotContain(CommandedBulbs(area, resolver), "light.b");
+	}
+
+	[TestMethod]
+	public void A_Nested_Group_Keeps_Its_Clean_Sub_Group_Whole()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["stue"] = ["light.alle", "binary_sensor.m"];
+		ha.SetState("light.alle", "off", new() { ["entity_id"] = new[] { "light.tak", "light.vegg" } });
+		ha.SetState("light.tak", "off", new() { ["entity_id"] = new[] { "light.tak_1", "light.tak_2" } });
+		ha.SetState("light.vegg", "off", new() { ["entity_id"] = new[] { "light.vegg_1", "light.vegg_2" } });
+		foreach (string lamp in new[] { "light.tak_1", "light.tak_2", "light.vegg_1", "light.vegg_2" })
+			ha.SetState(lamp, "off");
+		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = Resolver(ha, registry);
+		Assert.IsTrue(resolver.TryResolve(
+			new AreaConfig { AreaId = "stue", ExcludeEntities = ["light.tak_1"] }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+
+		CollectionAssert.AreEquivalent(new[] { "light.tak_2", "light.vegg" }, area!.Lights.ToArray());
+		CollectionAssert.AreEqual(new[] { "light.tak_2", "light.vegg_1", "light.vegg_2" }, CommandedBulbs(area, resolver));
+	}
+
+	[TestMethod]
+	public void A_Group_Whose_Lamps_Are_All_Left_Out_Is_Gone_And_Unpowered_Lamps_Stay()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["bod"] = ["light.speil", "light.tak", "binary_sensor.m"];
+		ha.SetState("light.speil", "off", new() { ["entity_id"] = new[] { "light.speil_1", "light.speil_2" } });
+		ha.SetState("light.tak", "off", new() { ["entity_id"] = new[] { "light.tak_1", "light.tak_2" } });
+		ha.SetState("light.speil_1", "off");
+		ha.SetState("light.speil_2", "off");
+		ha.SetState("light.tak_1", "unavailable");
+		ha.SetState("light.tak_2", "off");
+		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = Resolver(ha, registry);
+		Assert.IsTrue(resolver.TryResolve(
+			new AreaConfig { AreaId = "bod", ExcludeEntities = ["light.speil_1", "light.speil_2", "light.tak_2"] },
+			new AreaSettings(), out ResolvedArea? area, out string? error), error);
+
+		CollectionAssert.AreEqual(new[] { "light.tak_1" }, area!.Lights.ToArray(),
+			"nothing of the mirror group is left, and the unpowered ceiling lamp is still the room's");
+	}
+
+	// A group is unavailable only while every member is, and then lists none, so it cannot be split. Where the
+	// left-out lamp is in no area of this room, nothing else would hold the group back.
+	[TestMethod]
+	public void An_Unavailable_Group_Is_Held_Back_When_A_Left_Out_Lamp_Could_Be_In_It()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["gang"] = ["light.gang_alle", "light.gang_tak", "binary_sensor.m"];
+		registry.Devices["light.gang_tak"] = "device_tak";
+		ha.SetState("light.gang_alle", "unavailable");
+		ha.SetState("light.gang_tak", "off");
+		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = Resolver(ha, registry);
+
+		Assert.IsTrue(resolver.TryResolve(
+			new AreaConfig { AreaId = "gang", ExcludeEntities = ["light.trapp"] }, new AreaSettings(), out ResolvedArea? held, out string? error), error);
+		CollectionAssert.AreEqual(new[] { "light.gang_tak" }, held!.Lights.ToArray());
+
+		// The control: with nothing left out the same group is kept, as it always was.
+		Assert.IsTrue(resolver.TryResolve(new AreaConfig { AreaId = "gang" }, new AreaSettings(), out ResolvedArea? plain, out _));
+		CollectionAssert.AreEquivalent(new[] { "light.gang_alle", "light.gang_tak" }, plain!.Lights.ToArray());
+
+		// And a room with nothing else keeps it rather than failing to build.
+		registry.Areas["gang"] = ["light.gang_alle", "binary_sensor.m"];
+		Assert.IsTrue(resolver.TryResolve(
+			new AreaConfig { AreaId = "gang", ExcludeEntities = ["light.trapp"] }, new AreaSettings(), out ResolvedArea? alone, out error), error);
+		CollectionAssert.AreEqual(new[] { "light.gang_alle" }, alone!.Lights.ToArray());
+	}
+
+	[TestMethod]
+	public void A_Light_Group_Of_This_App_Takes_What_Is_Left_Of_A_Split_Group()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["stue"] = ["light.lese", "light.tak", "binary_sensor.m"];
+		ha.SetState("light.lese", "off", new() { ["entity_id"] = new[] { "light.lese_1", "light.lese_2", "light.lese_3" } });
+		foreach (string lamp in new[] { "light.lese_1", "light.lese_2", "light.lese_3", "light.tak" })
+			ha.SetState(lamp, "off");
+		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
+
+		AreaConfig config = new()
+		{
+			AreaId = "stue",
+			ExcludeEntities = ["light.lese_2"],
+			Groups = [new LightGroupConfig { Id = "g1", Name = "Lesing", Lights = ["light.lese"] }],
+			LightLevels =
+			[
+				new LightLevelOverride { EntityId = "light.lese_1", Levels = [new RoomLevelOverride { PeriodId = "day", BrightnessPct = 40 }] },
+				new LightLevelOverride { EntityId = "light.lese_2", Levels = [new RoomLevelOverride { PeriodId = "day", BrightnessPct = 60 }] }
+			]
+		};
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(config, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEquivalent(new[] { "light.lese_1", "light.lese_3" }, area!.Groups[0].Lights.ToArray());
+		Assert.AreEqual(0, area.Groups[0].Orphans.Count, "the group is still in the room, minus one lamp");
+		CollectionAssert.AreEquivalent(new[] { "light.lese_1" }, area.LightLevels.Keys.ToArray(),
+			"the left-out lamp's own levels reach nothing");
+	}
+
+	[TestMethod]
+	public void A_Lamp_Left_Out_Of_One_Room_Is_Not_Reported_As_Shared()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["stue"] = ["light.stue_alle", "binary_sensor.stue_m"];
+		registry.Areas["kjokken"] = ["light.kjokken_alle", "binary_sensor.kjokken_m"];
+		ha.SetState("light.stue_alle", "off", new() { ["entity_id"] = new[] { "light.stue_taklys", "light.benklys" } });
+		ha.SetState("light.kjokken_alle", "off", new() { ["entity_id"] = new[] { "light.kjokken_taklys", "light.benklys" } });
+		ha.SetState("light.stue_taklys", "off");
+		ha.SetState("light.kjokken_taklys", "off");
+		ha.SetState("light.benklys", "off");
+		ha.SetState("binary_sensor.stue_m", "off", new() { ["device_class"] = "motion" });
+		ha.SetState("binary_sensor.kjokken_m", "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = Resolver(ha, registry);
+		resolver.TryResolve(new AreaConfig { AreaId = "stue", ExcludeEntities = ["light.benklys"] }, new AreaSettings(), out ResolvedArea? stue, out string? error);
+		resolver.TryResolve(new AreaConfig { AreaId = "kjokken" }, new AreaSettings(), out ResolvedArea? kjokken, out _);
+
+		Assert.IsNotNull(stue, error);
+		CollectionAssert.AreEqual(new[] { "light.stue_taklys" }, stue.Lights.ToArray());
+
+		IReadOnlyList<SuspectLight> shared = LightAudit.SharedBetweenRooms(
+			[BulbsOf("Stue", stue, resolver, ha), BulbsOf("Kjøkken", kjokken!, resolver, ha)],
+			entityId => registry.Areas.Values.Any(area => area.Contains(entityId, StringComparer.Ordinal)));
+
+		Assert.AreEqual(0, shared.Count, "only the kitchen commands the bench lamp now");
+	}
+
 	/// <summary>A room set to no motion and no light-level sensor uses none, after a save and a reload too.</summary>
 	[TestMethod]
 	public void None_Survives_A_Save_And_Reload_And_Leaves_The_Room_Without_Sensors()

@@ -80,10 +80,10 @@ else
 			@if (!Model.HomeAssistantIsAnswering)
 			{
 				<span class="info-line">
-					<strong>Waiting for Home Assistant</strong>
+					<strong>@Model.WaitingTitle</strong>
 					<InfoPopover Label="Waiting" Severity="InfoSeverity.Bad">
 						The pickers below have nothing to offer until it answers. Ids can still be typed by hand; they
-						are not checked against Home Assistant on a save now.
+						are not checked against Home Assistant on a save now. This clears by itself once it answers.
 					</InfoPopover>
 				</span>
 			}
@@ -231,7 +231,10 @@ else
 		_model = new HousePageModel(Engine, Catalog, Location, HomeGeo, Cache, Modes, Logger);
 		_model.Changed += Redraw;
 		_model.Start(SectionQuery);
+		Engine.HomeAssistantChanged += RefreshCatalog;
 	}
+
+	private void RefreshCatalog() => _ = InvokeAsync(Model.RefreshCatalog);
 
 	/// <summary>The icon this design gives a section.</summary>
 	private static string IconOf(HouseSection section) => section switch
@@ -261,6 +264,7 @@ else
 		if (_model is null)
 			return;
 
+		Engine.HomeAssistantChanged -= RefreshCatalog;
 		_model.Changed -= Redraw;
 		_model.Dispose();
 	}

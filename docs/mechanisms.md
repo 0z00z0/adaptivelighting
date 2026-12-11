@@ -1328,9 +1328,24 @@ room uses now.
 
 No second discoverer exists. The engine commands `ResolvedArea.Lights` only; the room page asks the same resolver
 through `HaCatalog`; `LightingOrchestrator.EntitiesWithAnArea` reads the registry for the shared-lamp audit and
-commands nothing. **A left-out bulb inside a kept Home Assistant light group is still switched**, through the
-group: `WithoutExcluded` filters entries after the group pass, not the group's members. Leave the group out, or
-name the lamps under Specific.
+commands nothing.
+
+**A left-out lamp inside a Home Assistant light group is not switched through it**
+(`AreaEntityResolver.WithoutExcludedLights`). After the group pass, any entry whose leaves reach a left-out lamp
+is replaced by the rest of it, walking membership down:
+
+- A sub-group reaching no left-out lamp stays one entry; any other lamp becomes an entry of its own. A group
+  with no left-out lamp is untouched.
+- A promoted member passes the tests an overlap promotion does: light domain, no exclude label, a state.
+  Unpowered members stay.
+- A group whose lamps are all left out is gone. One of this app's light groups naming a replaced group takes
+  its remaining parts, and a left-out lamp's own levels reach nothing.
+- An unavailable group lists no members and cannot be split. A left-out lamp in the area already holds it back
+  through *WithoutDarkGroups*; where a left-out lamp sits in no area of the room, every unavailable entry with no
+  device and no members is held back until the room is next built, unless it is all the room has. Its lamps are
+  then dark until that rebuild.
+- Motion and light-level groups are not split: `WithoutExcluded` drops whole entries there.
+- The shared-lamp audit follows `ResolvedArea.Lights`, so a lamp left out of one room is no longer shared.
 
 ### Motion sensor batteries
 
@@ -1662,6 +1677,27 @@ Letting the `[NetDaemonApp]` bootstrap throw on a bad document would make the fa
 `ApplicationState.Error` has been disposed along with its DI scope and its `IHaContext`, leaving the host
 holding a dead connection and no way to rebuild. The browser could then save a corrected file and still not
 start the engine, which is the one thing the feature exists for.
+
+### The connection to Home Assistant
+
+Measured against NetDaemon 26.36.0, its own code and its runtime driven in `SteadyHomeAssistantRunnerTests`.
+
+- **NetDaemon's runner backs off from 5 s to 80 s** (doubling on every failure, reset only by a connection or a
+  not-ready answer) and gives an attempt no timeout of its own: a dropped VPN holds one attempt for the TCP
+  timeout. `AddAdaptiveLighting` replaces it with `SteadyHomeAssistantRunner`: one attempt every 5 s, each
+  given up after 15 s. It replaces a registration, so it has to follow `UseNetDaemonRuntime`.
+- **The runtime reads the house and constructs the apps once per `OnConnect`, and disposes them per
+  `OnDisconnect`.** The lighting app's `Attach` and `Reload` are therefore the once-per-connection start. The
+  runner emits one of each per connection and per outage, so an outage is one "disconnected" line from
+  NetDaemon, and no line per attempt.
+- **"Home Assistant is starting" is a fact the connection hears.** Home Assistant answers the socket, accepts
+  the token and reports a state other than `RUNNING`; the client turns that into `DisconnectReason.NotReady`.
+  Any other failure is "Waiting for Home Assistant". The house page's banner shows which.
+- **An open page re-reads on reconnect.** `Attach` runs only after NetDaemon's state cache has read the house,
+  so it raises `LightingEngineHost.HomeAssistantChanged`; the house and room pages re-read their pickers and
+  banner on it. `HaCatalog.IsHomeAssistantResponding` resets the catalog's ready mark first, because the
+  catalog lives as long as the browser tab and one refused read during a restart otherwise held the banner
+  until a reload. The dashboard and the activity page already re-read on every engine report.
 
 ### A room that fails costs that room, and says so
 
@@ -1999,6 +2035,24 @@ taken. Under an override there are no boundaries at all: the named period holds 
 is what the engine is running.
 
 `BoardView.Band` turns those stretches into percentages of the board's width and decides nothing else.
+
+### A room tile's graph: the recorder behind, the engine ahead
+
+The past line is what the room's bulbs reported, read from Home Assistant's recorder with
+`history/history_during_period` over the app's own NetDaemon connection (`IHomeAssistantRunner.CurrentConnection`).
+Attributes are needed for brightness, and an attribute-only change is not "significant" to the recorder, so the
+command asks for full rows. `RecordedLevels` is one singleton for every open dashboard: it asks at most every
+5 minutes, the first time for the whole day in one call for all rooms, afterwards only from its last answer. A
+room's level at an instant is the mean over its bulbs that answer, an off bulb counting 0; a stretch where none
+answers is a gap.
+
+The line ahead is `LightingEngineHost.PlanOf`, one step per period start for the next 6 hours, resolved by the
+room's own `TargetResolver`: the room's and each light's own levels, the daylight curve at today's reading, the
+sleep cap, every bulb's minimum, and the house mode each period start would write (`HouseAhead`, the same rule
+as `PeriodTracker.OnPeriodEntered`). Blends are not drawn; each step starts at its boundary. Where a dropdown
+picks the period nothing is drawn ahead, because no boundary can be known. The page never derives a level.
+
+The graph is read after the dashboard's first draw and redrawn once a minute from the cache.
 
 ### The activity record renders per event, the engine publishes per area
 
@@ -2985,6 +3039,7 @@ document settles on what both surfaces already show.
 | 5 s | `AreaController.ManualSettleSeconds` | long enough to swallow a dimmer being turned or a device reporting every second, short enough that the settled level reaches the log while the person is still looking |
 | 24 h | `RoomFacts.LightSensorStuckAfter` | a sensor with any daylight changes through every dawn and dusk, so a day with no change is one that has stopped measuring; a windowless room that sits at 0 lx also trips it |
 | 20 % | low battery level | warns with time to replace the battery before most sensors stop reporting; used only where the device has no low-battery flag of its own |
+| 5 s, 15 s | `SteadyHomeAssistantRunner.Interval`, `AttemptCap` | a restart is noticed within 5 s of Home Assistant answering; 15 s outlasts a slow answer from a busy box and ends one stuck behind a dropped VPN |
 | 3 digits, widening | readable id number, `ReadableId.Format` | sorts and reads at a glance in a hand-edited file; widening past 999 renames nothing already issued |
 
 ---
