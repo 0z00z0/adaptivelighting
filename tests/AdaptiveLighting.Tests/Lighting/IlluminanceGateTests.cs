@@ -101,6 +101,33 @@ public sealed class IlluminanceGateTests
 			"no sensor, high sun: the room counts as dark, so movement lights it");
 	}
 
+	// ===================== measured or assumed =====================
+
+	[TestMethod]
+	[DataRow(DarknessSource.Lux, "39", null, true, DisplayName = "lux reading")]
+	[DataRow(DarknessSource.Lux, "unavailable", null, false, DisplayName = "no sensor reporting")]
+	[DataRow(DarknessSource.Sun, null, -4.0, true, DisplayName = "sun height")]
+	[DataRow(DarknessSource.Sun, "39", null, false, DisplayName = "no sun height")]
+	[DataRow(DarknessSource.Always, "39", -4.0, false, DisplayName = "always dark")]
+	public void Only_A_Reading_Counts_As_Measured(DarknessSource source, string? lux, double? sun, bool measured)
+	{
+		IlluminanceGate gate = Build(Ha(lux, sun), source);
+
+		gate.IsDarkEnough();
+
+		Assert.AreEqual(measured, gate.WasMeasured);
+	}
+
+	[TestMethod]
+	public void A_Room_With_No_Light_Sensor_Measures_Nothing()
+	{
+		IlluminanceGate gate = Build(Ha(lux: "39"), DarknessSource.Lux, luxSensor: null);
+
+		gate.IsDarkEnough();
+
+		Assert.IsFalse(gate.WasMeasured);
+	}
+
 	// ===================== lux =====================
 
 	[TestMethod]

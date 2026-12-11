@@ -93,8 +93,15 @@ public sealed class HaStatePublisher : IStatePublisher
 					id = group.Id,
 					name = group.Name,
 					state = group.State.ToString(),
-					is_lit = group.IsLit
-				}).ToArray()
+					is_lit = group.IsLit,
+					lamps = group.Lamps?.Select(lamp => new
+					{
+						entity_id = lamp.EntityId,
+						brightness_pct = lamp.BrightnessPct,
+						color_temp_kelvin = lamp.ColorTempKelvin
+					}).ToArray()
+				}).ToArray(),
+				darkness_measured = snapshot.DarknessMeasured
 			});
 		}
 		catch (Exception exception)

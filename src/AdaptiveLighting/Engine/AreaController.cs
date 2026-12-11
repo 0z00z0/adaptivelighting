@@ -97,6 +97,7 @@ public sealed class AreaController : IDisposable
 	private DateTimeOffset? _nextChangeFrom;
 	private bool? _lastDarkVerdict;
 	private string? _lastDarknessDetail;
+	private bool? _lastDarknessMeasured;
 	private AreaSnapshot? _lastPublished;
 
 	// The gate named by the last declined-motion report, and the entity behind it. These are what bound
@@ -1825,6 +1826,7 @@ public sealed class AreaController : IDisposable
 		bool dark = _gateSensor.IsDarkEnough();
 		_lastDarkVerdict = dark;
 		_lastDarknessDetail = _gateSensor.DarknessDetail();
+		_lastDarknessMeasured = _gateSensor.WasMeasured;
 		return dark;
 	}
 
@@ -2418,7 +2420,8 @@ public sealed class AreaController : IDisposable
 			ActiveModeName: _house.ActiveModeName,
 			RoomId: _roomKey,
 			AfterSave: _openingAfterSave,
-			Groups: _groups.Count > 0 ? [.. _groups.Select(GroupStanding)] : null);
+			Groups: _groups.Count > 0 ? [.. _groups.Select(GroupStanding)] : null,
+			DarknessMeasured: _lastDarknessMeasured);
 	}
 
 	private static LightGroupSnapshot GroupStanding(GroupPart group) => new(
@@ -2426,7 +2429,24 @@ public sealed class AreaController : IDisposable
 		group.Group.Name,
 		group.Latest?.State ?? AreaState.AutoVacant,
 		group.Latest?.IsLit == true,
-		group.Latest?.NextChangeAt);
+		group.Latest?.NextChangeAt,
+		GroupLamps(group));
+
+	// Each lamp at its own level where it states one, else at the group's.
+	private static IReadOnlyList<LightStanding> GroupLamps(GroupPart group)
+	{
+		IReadOnlyList<LightStanding> own = group.Latest?.LightLevels ?? [];
+		double? brightness = group.Latest?.BrightnessPct;
+		int? kelvin = group.Latest?.ColorTempKelvin;
+
+		return
+		[
+			.. group.Group.Lights.Select(lamp =>
+				own.FirstOrDefault(standing => string.Equals(standing.EntityId, lamp, StringComparison.OrdinalIgnoreCase))
+				?? new LightStanding(lamp, brightness, brightness is null ? null : kelvin)),
+			.. own.Where(standing => !group.Group.Lights.Contains(standing.EntityId, StringComparer.OrdinalIgnoreCase))
+		];
+	}
 
 	/// <summary>What each light on levels of its own was last commanded, or <c>null</c> for a room with none.</summary>
 	private IReadOnlyList<LightStanding>? LightStandings() =>

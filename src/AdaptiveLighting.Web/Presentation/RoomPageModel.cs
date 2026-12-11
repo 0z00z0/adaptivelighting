@@ -299,6 +299,9 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 	/// <summary>How long the room has been in the state it is in.</summary>
 	public string Since => Snapshot is { } snapshot ? RoomFacts.Since(snapshot, Now) : string.Empty;
 
+	/// <summary>Whether <see cref="Since"/>, <see cref="Headline"/> and <see cref="NextLine"/> are worth showing.</summary>
+	public bool ShowsStatus => Snapshot is { } snapshot && RoomFacts.HasNews(snapshot, Now);
+
 	/// <summary>What the room is doing, in one line.</summary>
 	public string Headline => Snapshot is { } snapshot ? RoomFacts.Headline(snapshot) : string.Empty;
 

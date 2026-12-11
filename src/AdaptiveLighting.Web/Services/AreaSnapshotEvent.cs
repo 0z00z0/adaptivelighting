@@ -190,6 +190,10 @@ public sealed record AreaSnapshotEvent
 	[JsonPropertyName("groups")]
 	public List<LightGroupEvent>? Groups { get; init; }
 
+	/// <summary>Whether <see cref="IsDark"/> rests on a reading, not on a default.</summary>
+	[JsonPropertyName("darkness_measured")]
+	public bool? DarknessMeasured { get; init; }
+
 	/// <summary>
 	///     Rebuilds an <see cref="AreaSnapshot"/>, or <c>null</c> when the payload names no area. An unparseable
 	///     enum name degrades to its zero value; nothing throws.
@@ -253,8 +257,12 @@ public sealed record AreaSnapshotEvent
 					group.Name ?? group.Id!,
 					Enum.TryParse(group.State, out AreaState groupState) ? groupState : default,
 					group.IsLit,
-					null))]
-				: null);
+					null,
+					group.Lamps is { Count: > 0 } lamps
+						? [.. lamps.Where(lamp => lamp.EntityId is { Length: > 0 }).Select(lamp => new LightStanding(lamp.EntityId!, lamp.BrightnessPct, lamp.ColorTempKelvin))]
+						: null))]
+				: null,
+			DarknessMeasured: DarknessMeasured);
 	}
 }
 
@@ -272,6 +280,9 @@ public sealed record LightGroupEvent
 
 	[JsonPropertyName("is_lit")]
 	public bool IsLit { get; init; }
+
+	[JsonPropertyName("lamps")]
+	public List<LightStandingEvent>? Lamps { get; init; }
 }
 
 /// <summary>One entry of <see cref="AreaSnapshotEvent.MotionSensorsLowBattery"/>, in the publisher's own names.</summary>

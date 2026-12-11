@@ -43,11 +43,15 @@ public static class RoomFacts
 				"Adaptive lighting is switched off for the whole house."));
 		}
 
-		facts.Add(new RoomFact(
-			"Dark enough?",
-			DarknessVerdict(snapshot),
-			DarknessTitle(snapshot),
-			snapshot.DarknessDetail is { Length: > 0 } detail ? detail : null));
+		// A default verdict (no sensor, nothing reporting, always dark) says nothing about the room.
+		if (snapshot is { DarknessMeasured: true, IsDark: { } dark })
+		{
+			facts.Add(new RoomFact(
+				"Dark enough?",
+				dark ? "yes" : "no — too bright",
+				"Whether the room was dark enough to light, at the moment of this report.",
+				snapshot.DarknessDetail is { Length: > 0 } detail ? detail : null));
+		}
 
 		if (AutoOnNote(snapshot) is { Length: > 0 } blocked)
 		{
@@ -59,6 +63,18 @@ public static class RoomFacts
 		}
 
 		facts.Add(new RoomFact("Lights", Reading(snapshot), LightsTitle(snapshot), LightReadout.Line(snapshot, nameOf)));
+
+		// "Lights" covers the lamps outside groups only.
+		foreach (LightGroupSnapshot group in snapshot.Groups ?? [])
+		{
+			facts.Add(new RoomFact(
+				group.Name,
+				group.IsLit ? "lit" : "off",
+				"A light group of this room.",
+				group.Lamps is { Count: > 0 } lamps
+					? string.Join(" · ", lamps.Select(lamp => LightReadout.Describe(lamp, nameOf)))
+					: null));
+		}
 
 		if (IsEngineScened(snapshot) && snapshot.SceneApplied is { Length: > 0 } scene)
 		{
@@ -134,6 +150,25 @@ public static class RoomFacts
 	// word on the lights. Every other state belongs to a hand at the switch, a guest scene, or nobody.
 	private static bool EngineAims(AreaSnapshot snapshot) =>
 		snapshot.State is AreaState.AutoVacant or AreaState.AutoActive or AreaState.PreOff;
+
+	/// <summary>Whether something is happening that <see cref="Headline"/> and <see cref="NextLine"/> are worth showing for.</summary>
+	// Too bright by a reading is not: the darkness row says so. With nothing measured that row is hidden.
+	public static bool HasNews(AreaSnapshot snapshot, DateTimeOffset now)
+	{
+		ArgumentNullException.ThrowIfNull(snapshot);
+
+		return snapshot.KillSwitchActive
+			|| snapshot.NextChangeAt is not null
+			|| TestSecondsLeft(snapshot, now) > 0
+			|| IsEngineScened(snapshot)
+			|| snapshot.State switch
+			{
+				AreaState.PreOff or AreaState.OverriddenOn or AreaState.SuppressedOff or AreaState.SceneHold or AreaState.Away => true,
+				AreaState.AutoActive => snapshot.IsHeldLit is true,
+				AreaState.AutoVacant => AutoOnNote(snapshot) is not null || snapshot is { IsDark: false, DarknessMeasured: not true },
+				_ => false
+			};
+	}
 
 	/// <summary>The room's present tense: what the lights are doing and why.</summary>
 	public static string Headline(AreaSnapshot snapshot)
@@ -426,16 +461,4 @@ public static class RoomFacts
 		< 4100 => "neutral white",
 		_ => "cool daylight"
 	};
-
-	/// <summary>The darkness verdict alone; the reading behind it travels as <see cref="RoomFact.Detail"/>.</summary>
-	private static string DarknessVerdict(AreaSnapshot snapshot) => snapshot.IsDark switch
-	{
-		true => "yes",
-		false => "no — too bright",
-		null => "not checked yet"
-	};
-
-	private static string DarknessTitle(AreaSnapshot snapshot) => snapshot.IsDark is null
-		? "Darkness hasn't been checked here yet."
-		: "Whether the room was dark enough to light, at the moment of this report.";
 }

@@ -16,7 +16,10 @@
 			@if (Model.Snapshot is { } live)
 			{
 				<StateChip State="@live.State" Kelvin="@live.ColorTempKelvin" IsLeadIn="@(live.IsLeadIn ?? false)" IsOff="@StateGlyph.IsOffByLevel(live)" />
-				<span class="room-since">@Model.Since</span>
+				@if (Model.ShowsStatus)
+				{
+					<span class="room-since">@Model.Since</span>
+				}
 			}
 			else
 			{
@@ -38,6 +41,18 @@
 					<span class="room-enable-label">Light</span>
 					<span class="room-enable-word">@(Model.IsPartiallyOn ? "Partially on" : Model.IsLightOn ? "On" : "Off")</span>
 				</button>
+
+				@* A press on the switch lights the whole room here, so off needs a button of its own. *@
+				@if (Model.IsPartiallyOn)
+				{
+					<button type="button"
+							class="room-enable"
+							disabled="@(Model.LightOffRefusal is { Length: > 0 })"
+							title="@(Model.LightOffRefusal ?? "Switches every light in this room off.")"
+							@onclick="Model.LightOff">
+						Light off
+					</button>
+				}
 
 				@* Writes an explicit true or false, never an absent key, and saves like every other edit here. *@
 				<button type="button"
@@ -65,7 +80,7 @@
 			</div>
 		}
 
-		@if (Model.HasReport)
+		@if (Model.ShowsStatus)
 		{
 			<p class="room-says">@Model.Headline</p>
 
@@ -83,7 +98,10 @@
 					</span>
 				</p>
 			}
+		}
 
+		@if (Model.HasReport)
+		{
 			@if (Model.NotResponding is { Length: > 0 } dropped)
 			{
 				<div class="notice warn room-not-responding info-host" role="status">

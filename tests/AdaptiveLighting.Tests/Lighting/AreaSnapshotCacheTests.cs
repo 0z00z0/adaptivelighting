@@ -3,6 +3,8 @@ using System.Reactive.Subjects;
 using System.Text.Json;
 
 using AdaptiveLighting.Abstractions;
+using AdaptiveLighting.Engine;
+using AdaptiveLighting.Ha;
 using AdaptiveLighting.Web.Services;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -153,5 +155,48 @@ public sealed class AreaSnapshotCacheTests
 		Assert.IsFalse(failed.HasData, "nothing was subscribed, so nothing arrives");
 
 		await failed.StopAsync(CancellationToken.None);
+	}
+
+	// A group's lamps move on their own ticks; each such report would otherwise add a row saying the room was retuned.
+	[TestMethod]
+	public async Task A_Report_That_Only_Moves_The_Pages_Readings_Is_Not_Logged()
+	{
+		FakeHaContext ha = new();
+		ServiceCollection services = new();
+		services.AddScoped<IHaContext>(_ => ha);
+		using ServiceProvider provider = services.BuildServiceProvider();
+		ActivityLog log = new();
+		AreaSnapshotCache cache = new(
+			provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<AreaSnapshotCache>.Instance, log);
+		await cache.StartAsync(CancellationToken.None);
+
+		void Deliver(AreaSnapshot snapshot)
+		{
+			FakeHaContext sent = new();
+			new HaStatePublisher(sent, NullLogger.Instance).Publish(snapshot);
+			ha.RaiseEvent(HaStatePublisher.EventType, sent.SentEvents.Single().Data);
+		}
+
+		AreaSnapshot Report(double lamp, bool measured, double room) => new(
+			"Living room", AreaState.AutoActive, TransitionReason.CircadianTick, ModeKind.Normal,
+			KillSwitchActive: false, IsDark: true, PeriodName: null, BrightnessPct: room, ColorTempKelvin: null,
+			Timestamp: DateTimeOffset.UnixEpoch, LastCommandAt: null, LastMotionAt: null, NextChangeAt: null,
+			NextChangeFrom: null,
+			Groups: [new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null,
+				[new LightStanding("light.a", lamp, null)])],
+			DarknessMeasured: measured);
+
+		Deliver(Report(lamp: 40, measured: true, room: 50));
+		Deliver(Report(lamp: 35, measured: true, room: 50));
+		Deliver(Report(lamp: 35, measured: false, room: 50));
+
+		Assert.AreEqual(1, log.Count);
+		Assert.AreEqual(35d, cache.Snapshots.Single().Groups![0].Lamps![0].BrightnessPct, "the page still gets the report");
+
+		Deliver(Report(lamp: 30, measured: false, room: 45));
+
+		Assert.AreEqual(2, log.Count, "the room itself moved");
+
+		await cache.StopAsync(CancellationToken.None);
 	}
 }

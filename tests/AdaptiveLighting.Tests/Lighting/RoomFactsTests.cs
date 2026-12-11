@@ -33,8 +33,9 @@ public sealed class RoomFactsTests
 		string? heldLitBy = null,
 		string? sceneApplied = null,
 		string? testingPeriodId = null,
-		DateTimeOffset? testEndsAt = null) =>
-		new(
+		DateTimeOffset? testEndsAt = null,
+		bool? measured = true) =>
+		new AreaSnapshot(
 			"Stue",
 			state,
 			TransitionReason.CircadianTick,
@@ -61,7 +62,7 @@ public sealed class RoomFactsTests
 			heldLitBy,
 			sceneApplied,
 			testingPeriodId,
-			testEndsAt);
+			testEndsAt) { DarknessMeasured = measured };
 
 	private static string ValueOf(IReadOnlyList<RoomFact> facts, string label) =>
 		facts.Single(fact => fact.Label == label).Value;
@@ -102,11 +103,79 @@ public sealed class RoomFactsTests
 			.Single(fact => fact.Label == "Dark enough?");
 
 		Assert.AreEqual("yes", lit.Value);
+	}
 
-		RoomFact bare = RoomFacts.For(Report(isDark: null), Now).Single(fact => fact.Label == "Dark enough?");
+	[TestMethod]
+	[DataRow(true, true, true, DisplayName = "a reading, dark")]
+	[DataRow(false, true, true, DisplayName = "a reading, bright")]
+	[DataRow(true, false, false, DisplayName = "dark by default")]
+	[DataRow(false, false, false, DisplayName = "bright by default")]
+	[DataRow(true, null, false, DisplayName = "a report that cannot say")]
+	[DataRow(null, null, false, DisplayName = "never checked")]
+	public void The_Darkness_Row_Needs_Something_Measured(bool? isDark, bool? measured, bool shown)
+	{
+		IReadOnlyList<RoomFact> facts = RoomFacts.For(Report(isDark: isDark, measured: measured), Now);
 
-		Assert.AreEqual("not checked yet", bare.Value);
-		Assert.IsNull(bare.Detail);
+		Assert.AreEqual(shown, facts.Any(fact => fact.Label == "Dark enough?"));
+	}
+
+	[TestMethod]
+	public void Each_Light_Group_Has_A_Row_Of_Its_Own_After_The_Lights()
+	{
+		AreaSnapshot grouped = Report() with
+		{
+			Groups =
+			[
+				new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null,
+					[new LightStanding("light.a", 40, 2700), new LightStanding("light.b", null, null)]),
+				new LightGroupSnapshot("group_002", "Door", AreaState.AutoVacant, false, null,
+					[new LightStanding("light.c", null, null)])
+			]
+		};
+
+		IReadOnlyList<RoomFact> facts = RoomFacts.For(grouped, Now, entity => entity.Replace("light.", "Lamp ", StringComparison.Ordinal));
+
+		CollectionAssert.AreEqual(
+			new[] { "Dark enough?", "Lights", "Reading", "Door", "Last movement", "Last changed", "Time of day" },
+			facts.Select(fact => fact.Label).ToArray());
+		Assert.AreEqual("lit", ValueOf(facts, "Reading"));
+		Assert.AreEqual("Lamp a 40 %, 2700 K · Lamp b off", facts.Single(fact => fact.Label == "Reading").Detail);
+		Assert.AreEqual("off", ValueOf(facts, "Door"));
+		Assert.AreEqual("Lamp c off", facts.Single(fact => fact.Label == "Door").Detail);
+	}
+
+	// ===================== the two status lines =====================
+
+	private static IEnumerable<object[]> StatusCases()
+	{
+		DateTimeOffset due = Now.AddMinutes(5);
+
+		yield return ["off, waiting for movement", Report(), false];
+		yield return ["off, too bright by a reading", Report(isDark: false), false];
+		yield return ["lit, no countdown", Report(state: AreaState.AutoActive, brightness: 70, lastCommand: Now), false];
+		yield return ["switched off for the room", Report(state: AreaState.Disabled), false];
+		yield return ["test already over", Report(testEndsAt: Now.AddSeconds(-1)), false];
+		yield return ["counting down", Report(state: AreaState.AutoActive, nextChange: due), true];
+		yield return ["dimmed before off", Report(state: AreaState.PreOff), true];
+		yield return ["held by hand", Report(state: AreaState.OverriddenOn), true];
+		yield return ["switched off by hand", Report(state: AreaState.SuppressedOff), true];
+		yield return ["held by a scene", Report(state: AreaState.SceneHold), true];
+		yield return ["away", Report(state: AreaState.Away), true];
+		yield return ["held lit", Report(state: AreaState.AutoActive, isHeldLit: true), true];
+		yield return ["on the room's scene", Report(state: AreaState.AutoActive, sceneApplied: "scene.evening"), true];
+		yield return ["house asleep", Report(blockedBy: AutoOnBlock.Sleep), true];
+		yield return ["something blocking", Report(blockedBy: AutoOnBlock.EntityOn), true];
+		yield return ["bright with nothing measured", Report(isDark: false, measured: false), true];
+		yield return ["master switch off", Report(killSwitch: true), true];
+		yield return ["update overdue", Report(nextChange: Now.AddMinutes(-5)), true];
+		yield return ["test running", Report(testEndsAt: Now.AddSeconds(3)), true];
+	}
+
+	[TestMethod]
+	[DynamicData(nameof(StatusCases), DynamicDataSourceType.Method)]
+	public void The_Status_Lines_Show_Only_When_Something_Happens(string situation, AreaSnapshot snapshot, bool shown)
+	{
+		Assert.AreEqual(shown, RoomFacts.HasNews(snapshot, Now), situation);
 	}
 
 	/// <summary>The clock half is asserted by shape: <c>RoomFacts.Stamp</c> renders through <c>ToLocalTime()</c>, so a pinned wall clock fails on a UTC build agent.</summary>
