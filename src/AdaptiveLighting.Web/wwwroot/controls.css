@@ -2107,6 +2107,22 @@
 	padding: 0;
 }
 
+.llv-min {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.5rem 1.15rem 0;
+	font-size: var(--t-sm);
+}
+
+.llv-min:empty {
+	display: none;
+}
+
+.llv-min .num {
+	width: 4.5rem;
+}
+
 /* A light inside a group. Indented once and once only: nested groups are flattened into this same flat
    list, so there is never a second level to pay for. */
 .llv-leaf {

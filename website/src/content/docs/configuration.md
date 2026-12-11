@@ -56,8 +56,8 @@ have no house-wide baseline, so they are described under [a room's own facts](#a
 | **Dark below** | At or below this many lux the room counts as dark. Readings run from a few lux at night to tens of thousands at midday, so pick the decade before the number. | 1000 lx | `LuxThreshold` |
 | **Bright again above** | The extra light needed to count as bright again, so a sensor sitting on the threshold cannot flap. Scale it with the threshold. | 10 lx | `LuxHysteresis` |
 | **Dark when the sun is below** | Sun elevation below which the room counts as dark. In degrees above the horizon: 0° is sunset, −6° is dusk. | 3° | `SunElevationThreshold` |
-| **Fade when it's light out** | How long the lights take to reach a new level while the room is not dark. | 1 s | `DayTransitionSeconds` |
-| **Fade when it's dark out** | Gentler, because eyes are dark-adapted. | 15 s | `NightTransitionSeconds` |
+| **Fade when it's light out** | Seconds to dim or switch off while the room is not dark. A lamp that is off comes straight on. | 1 s | `DayTransitionSeconds` |
+| **Fade when it's dark out** | The same, in a dark room. A lamp that is off comes straight on. | 15 s | `NightTransitionSeconds` |
 
 *Dark below* and *Bright again above* are shown under **Sensor**; *Dark when the sun is below* under
 **Sun**.

@@ -25,12 +25,14 @@ public static class RoomWrite
 	///     Writes <paramref name="room"/> into its slot of the current document, or removes the slot when
 	///     <paramref name="room"/> is <c>null</c>.
 	/// </summary>
+	/// <remarks><c>lamps</c> carries the minimums of the lamps this room reaches; <c>null</c> leaves every lamp as it is.</remarks>
 	/// <exception cref="LightingConfigException">The document could not be read or written.</exception>
 	public static RoomWriteResult Save(
 		LightingEngineHost engine,
 		RoomWriteToken token,
 		AreaConfig? room,
-		string roomName)
+		string roomName,
+		IReadOnlyDictionary<string, LampConfig?>? lamps = null)
 	{
 		ArgumentNullException.ThrowIfNull(engine);
 		ArgumentNullException.ThrowIfNull(token);
@@ -43,6 +45,7 @@ public static class RoomWrite
 				token);
 
 		ApplyArea(working, token.AreaId, room);
+		ApplyLamps(working, lamps);
 
 		SaveResult saved = engine.Save(working);
 
@@ -66,6 +69,21 @@ public static class RoomWrite
 	private static string Conflict(string roomName) =>
 		$"{roomName} was changed somewhere else while this page was open, so nothing was written — saving now "
 		+ "would have reverted that change. Reload the room to see it as it now stands, then make your change again.";
+
+	// Only the lamps named; every other lamp's entry stays as it is on disk.
+	private static void ApplyLamps(AdaptiveLightingConfig document, IReadOnlyDictionary<string, LampConfig?>? lamps)
+	{
+		if (lamps is not { Count: > 0 })
+			return;
+
+		document.Lamps ??= new(StringComparer.OrdinalIgnoreCase);
+
+		foreach ((string entityId, LampConfig? lamp) in lamps)
+			if (lamp?.MinimumPct is null)
+				document.Lamps.Remove(entityId);
+			else
+				document.Lamps[entityId] = lamp;
+	}
 
 	/// <summary>Puts <paramref name="area"/> in the slot <paramref name="areaId"/> names, leaving every other area as it was read.</summary>
 	private static void ApplyArea(AdaptiveLightingConfig document, string? areaId, AreaConfig? area)

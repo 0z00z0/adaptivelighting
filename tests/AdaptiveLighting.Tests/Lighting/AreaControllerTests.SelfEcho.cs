@@ -38,7 +38,7 @@ public sealed partial class AreaControllerTests
 	// The echo window must be SelfEchoWindowSeconds + TransitionSeconds. A fixed one reads the tail of the
 	// engine's own night fade as a human at the dimmer.
 	[TestMethod]
-	public void An_Echo_From_The_Middle_Of_A_Long_Fade_Is_Still_Ours()
+	public void An_Echo_From_The_Middle_Of_A_Long_Fade_On_A_Lit_Lamp_Is_Still_Ours()
 	{
 		AreaFixture t = Build(s =>
 		{
@@ -46,12 +46,18 @@ public sealed partial class AreaControllerTests
 			s.Darkness = DarknessSource.Always;
 		});
 		t.Ha.Trigger(Motion, "on");
+		t.Ha.SetState(Light, "on", new() { ["brightness"] = 178 });
+		t.Ha.Trigger(Motion, "off");
+
+		// A lamp switched on from off gets no fade, so the long fade here is the dim warning on a lit lamp.
+		Advance(t, TimeSpan.FromMinutes(10));
+		Assert.AreEqual(30d, t.Actuator.Last?.TransitionSeconds, "the control: the dim warning fades");
 
 		// 20 s in: past the 8 s echo window, well inside the 30 s fade the engine itself commanded.
 		Advance(t, TimeSpan.FromSeconds(20));
-		t.Ha.Trigger(Light, "on", new() { ["brightness"] = 150 }, new Context { Id = "echo", UserId = "nd-user" });
+		t.Ha.Trigger(Light, "on", new() { ["brightness"] = 120 }, new Context { Id = "echo", UserId = "nd-user" });
 
-		Assert.AreEqual(AreaState.AutoActive, t.Area.State, "the engine must not override itself mid-fade");
+		Assert.AreEqual(AreaState.PreOff, t.Area.State, "the engine must not override itself mid-fade");
 	}
 
 	[TestMethod]

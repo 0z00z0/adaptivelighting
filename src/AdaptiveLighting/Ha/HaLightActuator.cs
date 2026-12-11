@@ -57,12 +57,17 @@ internal sealed class HaLightActuator : ILightActuator
 	}
 
 	/// <inheritdoc/>
-	public void ActivateScene(string sceneId)
+	public void ActivateScene(string sceneId, double? transitionSeconds = null)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(sceneId);
 
-		_logger.LogInformation("scene.turn_on {SceneId}", sceneId);
-		_ha.CallService(SceneDomain, TurnOnService, ServiceTarget.FromEntity(sceneId));
+		_logger.LogInformation("scene.turn_on {SceneId} transition {Transition}", sceneId, transitionSeconds);
+
+		if (transitionSeconds is { } transition)
+			_ha.CallService(SceneDomain, TurnOnService, ServiceTarget.FromEntity(sceneId),
+				new Dictionary<string, object>(StringComparer.Ordinal) { [TransitionKey] = Math.Round(transition, 1) });
+		else
+			_ha.CallService(SceneDomain, TurnOnService, ServiceTarget.FromEntity(sceneId));
 	}
 
 	private static int[] EqualChannels(string channelKey) =>

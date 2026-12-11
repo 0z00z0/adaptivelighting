@@ -119,8 +119,15 @@ public sealed class CommandLog
 		return Failed(line, exception);
 	}
 
-	internal static string SceneLine(DateTimeOffset at, CommandContext context, string sceneId) =>
-		SceneStart(at, context, sceneId).Append(" outcome=sent").ToString();
+	internal static string SceneLine(DateTimeOffset at, CommandContext context, string sceneId, double? transitionSeconds = null)
+	{
+		StringBuilder line = SceneStart(at, context, sceneId);
+
+		if (transitionSeconds is { } transition)
+			AppendPair(line, "transition", Math.Round(transition, 1));
+
+		return line.Append(" outcome=sent").ToString();
+	}
 
 	internal static string FailedSceneLine(DateTimeOffset at, CommandContext context, string sceneId, Exception exception) =>
 		Failed(SceneStart(at, context, sceneId), exception);
@@ -222,11 +229,11 @@ internal sealed class CommandLogActuator : ILightActuator
 		return outcome;
 	}
 
-	public void ActivateScene(string sceneId)
+	public void ActivateScene(string sceneId, double? transitionSeconds = null)
 	{
 		try
 		{
-			_inner.ActivateScene(sceneId);
+			_inner.ActivateScene(sceneId, transitionSeconds);
 		}
 		catch (Exception exception)
 		{
@@ -234,6 +241,6 @@ internal sealed class CommandLogActuator : ILightActuator
 			throw;
 		}
 
-		_log.Write(_folder, CommandLog.SceneFile, _header, () => CommandLog.SceneLine(_now(), _context(), sceneId));
+		_log.Write(_folder, CommandLog.SceneFile, _header, () => CommandLog.SceneLine(_now(), _context(), sceneId, transitionSeconds));
 	}
 }

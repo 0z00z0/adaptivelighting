@@ -46,12 +46,19 @@ public sealed class FakeLightActuator : ILightActuator
 		return sent;
 	}
 
-	public void ActivateScene(string sceneId) => Scenes.Add(sceneId);
+	public List<double?> SceneTransitions { get; } = [];
+
+	public void ActivateScene(string sceneId, double? transitionSeconds = null)
+	{
+		Scenes.Add(sceneId);
+		SceneTransitions.Add(transitionSeconds);
+	}
 
 	public void Clear()
 	{
 		Applied.Clear();
 		Scenes.Clear();
+		SceneTransitions.Clear();
 	}
 }
 

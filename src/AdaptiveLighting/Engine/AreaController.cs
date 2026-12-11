@@ -230,7 +230,7 @@ public sealed class AreaController : IDisposable
 			new LuxReader(_ha, daylightSensors, staleAfter, () => _scheduler.Now, lastSeen).Read);
 
 		_detector = new OverrideDetector(_global, _scheduler, area.TreatAutomationsAsManual, house.OwnUserId);
-		_fanOut = new CommandFanOut(_area, _ha, _detector, lights);
+		_fanOut = new CommandFanOut(_area, _ha, _detector, lights, _scheduler, UnderLock);
 
 		_targets = new TargetResolver(
 			_area,
@@ -323,11 +323,16 @@ public sealed class AreaController : IDisposable
 
 		foreach (string leaf in _fanOut.Leaves)
 		{
-			LightCommand own = commands.Lights?.GetValueOrDefault(leaf) ?? commands.Room;
+			LightCommand own = _fanOut.Floored(leaf, commands.Lights?.GetValueOrDefault(leaf) ?? commands.Room);
 			lights[leaf] = new LightLevelNow(own, LightMatch.AlreadyShows(_ha.GetState(leaf), own));
 		}
 
-		return new LevelTestLevels(commands.Room, lights);
+		// A floor that moves every lamp alike moves the room's figure too.
+		LightCommand room = _area.MinimumPct.Count > 0 && lights.Values.Select(light => light.Command).Distinct().Count() == 1
+			? lights.Values.First().Command
+			: commands.Room;
+
+		return new LevelTestLevels(room, lights);
 	}
 
 	private sealed record TestCommands(LightCommand Room, IReadOnlyDictionary<string, LightCommand>? Lights);
@@ -904,6 +909,10 @@ public sealed class AreaController : IDisposable
 
 			ChangeOrigin origin = _detector.Classify(change);
 			bool manual = _detector.IsManual(origin);
+
+			// A hand during a soft start's gap has the last word on that lamp.
+			if (manual)
+				_fanOut.CancelSteps();
 
 			// While disabled, away or holding a scene there is nothing to override, and nothing to report.
 			if ((!manual && origin != ChangeOrigin.Automation) || _state is AreaState.Disabled or AreaState.Away or AreaState.SceneHold)
@@ -1742,6 +1751,26 @@ public sealed class AreaController : IDisposable
 		_lastCommand = command;
 		_lastLightCommands = lightCommands;
 		_lastCommandAt = _scheduler.Now;
+	}
+
+	// A later step of a command, run under the lock with the reason it was sent for.
+	private Action UnderLock(Action step)
+	{
+		TransitionReason? reason = _sendingFor;
+
+		return () =>
+		{
+			lock (_gate)
+			{
+				if (_disposed)
+					return;
+
+				if (reason is { } sentFor)
+					SendFor(sentFor, step);
+				else
+					step();
+			}
+		};
 	}
 
 	// Every command this room sends goes out inside one of these, so its log line carries the reason.

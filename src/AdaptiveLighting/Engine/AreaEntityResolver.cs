@@ -87,6 +87,25 @@ public sealed record ResolvedArea(
 	// Keyed on the leaf and never on a group, so a bulb reached through two groups holds one answer.
 	public IReadOnlyDictionary<string, IReadOnlyList<RoomLevelOverride>> LightLevels { get; init; } =
 		new Dictionary<string, IReadOnlyList<RoomLevelOverride>>(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>The lowest brightness each leaf light is sent while on, by entity id; a light absent has none.</summary>
+	public IReadOnlyDictionary<string, double> MinimumPct { get; init; } =
+		new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>The lamp minimums <paramref name="lamps"/> states, ready for <see cref="MinimumPct"/>.</summary>
+	public static Dictionary<string, double> MinimumsOf(IReadOnlyDictionary<string, LampConfig>? lamps)
+	{
+		Dictionary<string, double> minimums = new(StringComparer.OrdinalIgnoreCase);
+
+		if (lamps is null)
+			return minimums;
+
+		foreach ((string entityId, LampConfig? lamp) in lamps)
+			if (lamp?.MinimumPct is { } minimum and >= 1 and <= 100)
+				minimums[entityId.Trim()] = minimum;
+
+		return minimums;
+	}
 }
 
 /// <summary>What discovery finds in one area, before that area's explicit lists have had their say.</summary>

@@ -1,3 +1,5 @@
+using AdaptiveLighting.Configuration;
+
 namespace Adaptive.Settings;
 
 /// <summary>
@@ -30,7 +32,18 @@ public static class ConfigValidator
 		GlobalSettingsRules.ValidateOutdoorLuxOptIn(config, result);
 		GlobalSettingsRules.ValidateLuxBrightnessSource(config, result);
 		GlobalSettingsRules.ValidateRetiredKeys(known.RetiredKeys, result);
+		ValidateLamps(config, result);
 
 		return result;
+	}
+
+	private static void ValidateLamps(AdaptiveLightingConfig config, ValidationResult result)
+	{
+		if (config.Lamps is not { } lamps)
+			return;
+
+		foreach ((string entityId, LampConfig? lamp) in lamps)
+			if (lamp?.MinimumPct is { } minimum && minimum is < 1 or > 100)
+				result.AddError($"[Lamps.{entityId}] MinimumPct must be between 1 and 100 (is {minimum}).");
 	}
 }

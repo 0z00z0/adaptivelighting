@@ -516,6 +516,15 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 		}
 	}
 
+	/// <summary>The minimum of every lamp this room reaches, as the page holds them; <c>null</c> while nothing is resolved.</summary>
+	private Dictionary<string, LampConfig?>? RoomLamps() =>
+		Resolved is { } resolved
+			? resolved.LeavesOfEntry.Values
+				.SelectMany(leaves => leaves)
+				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.ToDictionary(id => id, id => Document.Lamps?.GetValueOrDefault(id), StringComparer.OrdinalIgnoreCase)
+			: null;
+
 	/// <summary>Writes this room into the document as it is on disk now, through the one save pipeline.</summary>
 	/// <remarks>This room and nothing else: the document is read once, on open, and the page stays open, so
 	/// writing its own copy back would send every other room as it stood at page load. The object graph is not
@@ -529,7 +538,7 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 
 		try
 		{
-			RoomWriteResult write = RoomWrite.Save(_engine, _write, _removed ? null : Area, RoomName);
+			RoomWriteResult write = RoomWrite.Save(_engine, _write, _removed ? null : Area, RoomName, _removed ? null : RoomLamps());
 			SaveResult result = write.Result;
 			_write = write.Token;
 

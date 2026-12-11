@@ -71,6 +71,24 @@ public sealed class RoomWriteTests
 		Assert.IsTrue(host.Save(other).Written, "the other writer's own save has to succeed for the test to mean anything");
 	}
 
+	// The minimum lives outside the room's slot, so the room page's write has to carry it there.
+	[TestMethod]
+	public void Save_WritesTheRoomsLampMinimums_AndLeavesOtherLampsAlone()
+	{
+		(LightingEngineHost host, AdaptiveLightingConfig page, RoomWriteToken token) = OpenRoomPage();
+		AdaptiveLightingConfig other = host.Store.Load();
+		other.Lamps = new() { ["light.elsewhere"] = new LampConfig { MinimumPct = 30 }, ["light.cleared"] = new LampConfig { MinimumPct = 9 } };
+		Assert.IsTrue(host.Save(other).Written);
+
+		Dictionary<string, LampConfig?> lamps = new() { ["light.reading"] = new LampConfig { MinimumPct = 7 }, ["light.cleared"] = null };
+		Assert.IsTrue(RoomWrite.Save(host, token, Room(page, "stue"), "Stue", lamps).Result.Written);
+
+		Dictionary<string, LampConfig> saved = host.Store.Load().Lamps!;
+		Assert.AreEqual(7d, saved["light.reading"].MinimumPct);
+		Assert.AreEqual(30d, saved["light.elsewhere"].MinimumPct);
+		Assert.IsFalse(saved.ContainsKey("light.cleared"));
+	}
+
 	// ===================== another writer in between =====================
 
 	/// <summary>A page open across another writer's write must not revert it.</summary>
