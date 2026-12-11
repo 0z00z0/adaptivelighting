@@ -243,7 +243,7 @@ public sealed class AreaController : IDisposable
 			_ha,
 			luxSensors,
 			area.Settings,
-			_global.SunEntity,
+			GlobalConfig.SunEntityId,
 			staleAfter,
 			() => _scheduler.Now,
 			_logger,

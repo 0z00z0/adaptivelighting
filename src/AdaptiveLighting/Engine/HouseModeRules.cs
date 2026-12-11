@@ -525,6 +525,10 @@ internal sealed class HouseModeRules : IDisposable
 		if (latched)
 			return;
 
+		// Never over a mode a person chose: a quiet house on Sleep or Away is that mode working.
+		if (CurrentOption is { Kind: not ModeKind.Normal })
+			return;
+
 		foreach (HouseModeOptionConfig option in houseMode.Options
 			.Where(candidate => candidate.Kind != ModeKind.Normal && candidate.ActivateAfterNoMotionMinutes is > 0))
 		{

@@ -73,7 +73,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	private IReadOnlyList<EntityOption> _motionSensors = [];
 
 	// Starts as "cannot compare", which is what a page that has read nothing yet knows.
-	private HouseModeOptionsDiff _helperDiff = new(false, [], []);
+	private HouseModeOptionsDiff _helperDiff = new(false, []);
 
 	private readonly Dictionary<AreaConfig, string> _roomNames = [];
 
@@ -384,7 +384,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		// being edited, not from a default.
 		_areas = _catalog.Areas(_config.Global);
 		LabelOptions = _catalog.LabelOptions();
-		SunEntities = _catalog.EntitiesInDomains("sun");
 		PersonOptions = _catalog.EntitiesInDomains("person", "device_tracker");
 		Switches = _catalog.EntitiesInDomains("input_boolean", "switch");
 		InputSelects = _catalog.EntitiesInDomains("input_select");
@@ -479,8 +478,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public IReadOnlyList<AreaOption> AddableAreas { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> LuxSensors { get; private set; } = [];
-
-	public IReadOnlyList<EntityOption> SunEntities { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> PersonOptions { get; private set; } = [];
 
@@ -1460,15 +1457,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public void SetOutdoorLux(string? value)
 	{
 		_config.Global.OutdoorLuxSensor = string.IsNullOrWhiteSpace(value) ? null : value;
-		Revalidate();
-	}
-
-	/// <summary>The house's sun entity. Not nullable: unlike the outdoor sensor, every darkness-by-sun room needs one.</summary>
-	public string SunEntity => _config.Global.SunEntity;
-
-	public void SetSunEntity(string? value)
-	{
-		_config.Global.SunEntity = value ?? string.Empty;
 		Revalidate();
 	}
 

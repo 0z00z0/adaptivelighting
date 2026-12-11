@@ -253,7 +253,7 @@ option is then tagged here.
 | **Activate this scene when entering mode** | A `scene.*` applied on entry, and no room is re-aimed over it. Away with no scene sweeps the lights off instead. Under Normal and Sleep a room takes itself back when somebody moves in it, or when it empties. | `Scene` |
 | **Dim level while asleep** | Sleep only: the period whose dimness sleep-respecting rooms are held to. Left empty, it is the period that switches the house to this mode. | `ClampPeriodId` |
 | **Turn this mode on while …** | While any listed entity is on, this option is the active mode whatever the dropdown says — a bedside "sleep" switch. | `ActivateWhileOn` |
-| **Activate when no movement for** | Switch to this option once the whole house has had no movement for this long. Non-Normal options only. | `ActivateAfterNoMotionMinutes` |
+| **Activate when no movement for** | Switch to this option once the whole house has had no movement for this long, only while the house is on Normal. Non-Normal options only. | `ActivateAfterNoMotionMinutes` |
 | **Reset when a period starts** | Back to Normal when the named period begins. | `ResetOnPeriodStartId` |
 | **Reset on presence**, and its **grace** | Back to Normal when somebody moves. An empty sensor list means every motion sensor in the house. The grace ignores presence for that long after the mode is set, so walking out of the door does not cancel the mode you set on your way. | `ResetOnPresence`, `ResetPresenceSensors`, `ResetPresenceGraceMinutes` (default 15 min) |
 
@@ -286,7 +286,6 @@ moves the house.
 | **Never touch (label)** | Anything carrying this label is invisible to the app. Always wins over the include label. | none | `ExcludeLabel` |
 | **Counts as motion (label)** | A sensor with this label is treated as a motion sensor whatever its type. | none | `MotionLabel` |
 | **Outdoor light sensor** | The house's outdoor sensor. The daylight curve reads it in any room that follows it, unless that room names its own Daylight sensor; for darkness a room reads it only if it asks to. | none | `OutdoorLuxSensor` |
-| **Sun entity** | Where the house reads the sun's height, for darkness by Sun and every sun-anchored schedule boundary. A house has exactly one, so no room overrides it. | `sun.sun` | `SunEntity` |
 | **What counts as a motion sensor** | Device classes that qualify a `binary_sensor`. Listing any **replaces** the built-in set rather than adding to it. | motion, occupancy, presence | `MotionDeviceClasses` |
 | **What counts as a light-level sensor** | The device class that qualifies a `sensor`. | `illuminance` | `IlluminanceDeviceClass` |
 
