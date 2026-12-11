@@ -1341,6 +1341,33 @@ public sealed class AreaEntityResolverTests
 		CollectionAssert.AreEqual(new[] { "binary_sensor.keep" }, area.MotionSensors.ToArray());
 	}
 
+	/// <summary>A room set to no motion and no light-level sensor uses none, after a save and a reload too.</summary>
+	[TestMethod]
+	public void None_Survives_A_Save_And_Reload_And_Leaves_The_Room_Without_Sensors()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["stue"] = ["light.keep", "binary_sensor.motion", "sensor.lux"];
+		ha.SetState("light.keep", "off");
+		ha.SetState("binary_sensor.motion", "off", new() { ["device_class"] = "motion" });
+		ha.SetState("sensor.lux", "10", new() { ["device_class"] = "illuminance" });
+
+		AdaptiveLightingConfig saved = AdaptiveLightingConfig.CreateDefault();
+		saved.Areas.Add(new AreaConfig { AreaId = "stue", NoMotionSensors = true, NoLuxSensor = true });
+
+		AreaConfig reloaded = LightingConfigDocument.Deserialize(LightingConfigDocument.Serialize(saved)).Config.Areas.Single(room => room.AreaId == "stue");
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(reloaded, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEqual(new[] { "light.keep" }, area!.Lights.ToArray());
+		Assert.AreEqual(0, area.MotionSensors.Count, "none must not read as discovered");
+		Assert.AreEqual(0, area.LuxSensors.Count);
+
+		// The control: the same room saying nothing finds both.
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(new AreaConfig { AreaId = "stue" }, new AreaSettings(), out ResolvedArea? found, out _));
+		Assert.AreEqual(1, found!.MotionSensors.Count);
+		Assert.AreEqual(1, found.LuxSensors.Count);
+	}
+
 	[TestMethod]
 	public void An_Explicit_Lights_List_Is_Not_Filtered_By_ExcludeEntities()
 	{

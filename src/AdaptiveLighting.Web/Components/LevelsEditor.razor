@@ -106,6 +106,7 @@
 					@if (!current.FollowsDaylightCurve)
 					{
 						<PresetSlider Value="@current.BrightnessPct"
+									  DefaultValue="@current.ScheduleBrightnessPct"
 									  AtDefault="@(current.Brightness == LevelSource.Schedule)"
 									  Inheritable="true"
 									  DefaultLabel="the schedule's"
@@ -136,6 +137,7 @@
 			{
 				<div class="lvl-cell">
 					<PresetSlider Value="@current.ColorTempKelvin"
+								  DefaultValue="@current.ScheduleColorTempKelvin"
 								  AtDefault="@(current.Colour == LevelSource.Schedule)"
 								  Inheritable="true"
 								  DefaultLabel="the schedule's"

@@ -278,6 +278,7 @@
 						@if (!current.FollowsDaylightCurve)
 						{
 							<PresetSlider Value="@current.BrightnessPct"
+										  DefaultValue="@current.RoomBrightnessPct"
 										  AtDefault="@(!current.BrightnessIsOwn)"
 										  Inheritable="true"
 										  DefaultLabel="the room's"
@@ -306,6 +307,7 @@
 				{
 					<div class="lvl-cell">
 						<PresetSlider Value="@current.ColorTempKelvin"
+									  DefaultValue="@current.RoomColorTempKelvin"
 									  AtDefault="@(!current.ColourIsOwn)"
 									  Inheritable="true"
 									  DefaultLabel="the room's"
@@ -380,6 +382,7 @@
 						@if (!current.FollowsDaylightCurve)
 						{
 							<PresetSlider Value="@current.BrightnessPct"
+										  DefaultValue="@current.RoomBrightnessPct"
 										  AtDefault="@(!current.BrightnessIsOwn)"
 										  Inheritable="true"
 										  DefaultLabel="the room's"
@@ -409,6 +412,7 @@
 				{
 					<div class="lvl-cell">
 						<PresetSlider Value="@current.ColorTempKelvin"
+									  DefaultValue="@current.RoomColorTempKelvin"
 									  AtDefault="@(!current.ColourIsOwn)"
 									  Inheritable="true"
 									  DefaultLabel="the room's"

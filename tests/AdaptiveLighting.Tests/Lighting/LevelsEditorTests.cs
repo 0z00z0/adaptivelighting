@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+
 using AdaptiveLighting.Configuration;
 using AdaptiveLighting.Web.Components;
 
@@ -147,6 +150,42 @@ public sealed class LevelsEditorTests
 
 		Assert.IsTrue(when >= 0 && toggle > when && toggle < cell, "the toggle belongs between the period name and the first cell");
 		Assert.AreEqual(0, Count(html, "lvl-cell-label\">Brightness"), "the heading row and the rail's own label already say it");
+	}
+
+	/// <summary>Dragging a stated level into the default stop must name the schedule's value, never the room's own.</summary>
+	[TestMethod]
+	public async Task The_Default_Stop_Of_A_Stated_Level_Names_The_Schedules_Value()
+	{
+		AdaptiveLightingConfig config = AdaptiveLightingConfig.CreateDefault();
+		TimePeriodConfig first = config.Periods[0];
+		AreaConfig room = new() { AreaId = "stue", Name = "Stue" };
+		room.Levels.Add(new RoomLevelOverride { PeriodId = first.Key, BrightnessPct = 7, ColorTempKelvin = 6500 });
+
+		string html = await RenderAsync(config, room);
+
+		List<string> pockets = DefaultReadouts(html);
+		string brightness = string.Create(CultureInfo.InvariantCulture, $"{Math.Round(first.BrightnessPct)} %");
+		string warmth = string.Create(CultureInfo.InvariantCulture, $"{first.ColorTempKelvin} K");
+
+		Assert.AreNotEqual("7 %", brightness, "the fixture must differ from the schedule to mean anything");
+		Assert.AreEqual(brightness, pockets[0]);
+		Assert.AreEqual(warmth, pockets[1]);
+	}
+
+	// The first entry of every rail's live-readout data is the default stop, in markup order.
+	private static List<string> DefaultReadouts(string html)
+	{
+		const string marker = "data-psl-readouts=\"";
+		List<string> found = [];
+
+		for (int at = html.IndexOf(marker, StringComparison.Ordinal); at >= 0; at = html.IndexOf(marker, at + 1, StringComparison.Ordinal))
+		{
+			int start = at + marker.Length;
+			string json = System.Net.WebUtility.HtmlDecode(html[start..html.IndexOf('"', start)]);
+			found.Add(JsonDocument.Parse(json).RootElement[0].GetProperty("t").GetString()!);
+		}
+
+		return found;
 	}
 
 	private static int Count(string html, string needle)

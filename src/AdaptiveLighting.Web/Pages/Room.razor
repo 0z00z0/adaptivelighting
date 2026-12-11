@@ -250,7 +250,7 @@ else
 						</SettingRow>
 
 						<SettingRow Label="Don't switch on while"
-									Help="The room won't light itself while any of these is on: a projector, a do-not-disturb switch. Movement is still noticed, and lights already on are left alone. Tick the box for the opposite, so it holds while they are off — for a “lighting allowed” switch you turn off. Offered from the whole house, since a blocker often belongs to no room.">
+									Help="The room won't light itself while any of these is on: a projector, a do-not-disturb switch. Movement is still noticed, and lights already on are left alone. While off holds it while they are off instead — for a “lighting allowed” switch you turn off. Offered from the whole house, since a blocker often belongs to no room.">
 							<EntityListPicker Value="@_model.IgnoreWhenOn"
 											  ValueChanged="@_model.SetIgnoreWhenOn"
 											  Options="@_model.BlockerOptions"
@@ -261,17 +261,21 @@ else
 
 							@if (_model.IgnoreWhenOn is { Count: > 0 })
 							{
-								<label class="gate-invert">
-									<input type="checkbox"
-										   checked="@_model.IgnoreWhenOnInverted"
-										   @onchange="@(args => _model.SetIgnoreWhenOnInverted(args.Value is true))" />
-									while these are off instead
-								</label>
+								<div class="seg gate-invert" role="group" aria-label="Don't switch on while these are">
+									<button type="button"
+											class="@(_model.IgnoreWhenOnInverted ? null : "cur")"
+											aria-pressed="@(_model.IgnoreWhenOnInverted ? "false" : "true")"
+											@onclick="() => _model.SetIgnoreWhenOnInverted(false)">While on</button>
+									<button type="button"
+											class="@(_model.IgnoreWhenOnInverted ? "cur" : null)"
+											aria-pressed="@(_model.IgnoreWhenOnInverted ? "true" : "false")"
+											@onclick="() => _model.SetIgnoreWhenOnInverted(true)">While off</button>
+								</div>
 							}
 						</SettingRow>
 
 						<SettingRow Label="Don't switch off while"
-									Help="The room won't turn its own lights off while any of these is on, so the countdown, the dim light before switching off and the leaving sweep leave it alone: a meeting light, a guest switch. It never turns anything on, and switching off by hand still works. Tick the box for the opposite, so it holds while they are off.">
+									Help="The room won't turn its own lights off while any of these is on, so the countdown, the dim light before switching off and the leaving sweep leave it alone: a meeting light, a guest switch. It never turns anything on, and switching off by hand still works. While off holds it while they are off instead.">
 							<EntityListPicker Value="@_model.KeepLitWhenOn"
 											  ValueChanged="@_model.SetKeepLitWhenOn"
 											  Options="@_model.BlockerOptions"
@@ -282,12 +286,16 @@ else
 
 							@if (_model.KeepLitWhenOn is { Count: > 0 })
 							{
-								<label class="gate-invert">
-									<input type="checkbox"
-										   checked="@_model.KeepLitWhenOnInverted"
-										   @onchange="@(args => _model.SetKeepLitWhenOnInverted(args.Value is true))" />
-									while these are off instead
-								</label>
+								<div class="seg gate-invert" role="group" aria-label="Don't switch off while these are">
+									<button type="button"
+											class="@(_model.KeepLitWhenOnInverted ? null : "cur")"
+											aria-pressed="@(_model.KeepLitWhenOnInverted ? "false" : "true")"
+											@onclick="() => _model.SetKeepLitWhenOnInverted(false)">While on</button>
+									<button type="button"
+											class="@(_model.KeepLitWhenOnInverted ? "cur" : null)"
+											aria-pressed="@(_model.KeepLitWhenOnInverted ? "true" : "false")"
+											@onclick="() => _model.SetKeepLitWhenOnInverted(true)">While off</button>
+								</div>
 							}
 						</SettingRow>
 

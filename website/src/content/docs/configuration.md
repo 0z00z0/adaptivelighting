@@ -130,9 +130,9 @@ These belong to one room and have no house-wide baseline. They live on the room'
 | The room's name | Left alone, the room is called whatever Home Assistant calls its area, so a rename over there arrives here. | `Name` |
 | Home Assistant area | Which area the room is. Everything else is found from it. | `AreaId` |
 | *(not on screen)* | A room with no Home Assistant area only: its id, such as `room_001`, given once. A room with an area is known by its area. | `Id` |
-| **Not right? Pick by hand → Lights / Motion sensors / Light-level sensor** | Each list you fill in replaces the automatic choice for that list alone, and ignores the labels. Leave empty to use whatever is found. | `Lights`, `MotionSensors`, `LuxSensor` |
-| **Not right? Pick by hand → Daylight sensor** | Which reading the daylight curve follows here. Left alone it is the house's outdoor sensor; an indoor one measures this room's own lamps, so the curve would chase itself. Any light-level sensor in the house can be picked. | `DaylightSensor` |
-| The **×** on a found chip | Leaves one entity out of this room — a fridge's own light sensor, a hallway lamp filed under the wrong room. Listed afterwards so you can put it back. | `ExcludeEntities` |
+| **Lamps / Motion sensors / Light-level sensors** | One choice each. *Detected* uses whatever is found. *Specific* uses only what you pick, whatever its labels. *None*, for the two sensor kinds, uses none. | `Lights`, `MotionSensors`, `LuxSensor`; None is `NoMotionSensors: true` or `NoLuxSensor: true` |
+| **Daylight sensor** | Which reading the daylight curve follows here. Left alone it is the house's outdoor sensor; an indoor one measures this room's own lamps, so the curve would chase itself. Any light-level sensor in the house can be picked. | `DaylightSensor` |
+| The **×** on a found chip | Leaves one entity out of this room — a fridge's own light sensor, a hallway lamp filed under the wrong room. It stays greyed under its heading, with **+** to put it back. | `ExcludeEntities` |
 | **Don't switch on while** | While any of these is on, the lights won't come on by themselves. A projector, a do-not-disturb switch. Movement is still noticed, and lights already on are left alone. Offered from the whole house, since a blocker often belongs to no room. | `IgnoreWhenOn` |
 | **Light dimly when these see movement** | Sensors outside the room: the front steps, the room next door. When one sees movement while this room is dark, empty and running by itself, the room lights at *Dim light level* for *Dim light lasts*. Movement in the room then brings the lights up to their usual level; if nobody comes in they go off again. Everything that stops movement lighting the room stops this too, and a room already lit, or set or switched off by hand, takes no notice. | `LeadInSensors` |
 | **Don't switch off while** | While any of these is on, the room won't turn its own lights off: the countdown, the dim light before switching off and the leaving sweep all leave it alone. It never turns anything *on*, and switching off by hand still works. | `KeepLitWhenOn` |
@@ -145,7 +145,7 @@ These belong to one room and have no house-wide baseline. They live on the room'
 The lead-in list, the two gate lists, the two scenes and the automations row close the *Movement & timing* section under **All settings**,
 beside the timings they work with.
 
-**Both lists can be turned round.** Tick *while these are off instead* under either one and the rule
+**Both lists can be turned round.** Choose *While off* under either one and the rule
 holds while the listed entities are **off** — for a "lighting allowed" switch you turn off rather
 than a "do not disturb" switch you turn on. In the file that is `IgnoreWhenOnInverted` and
 `KeepLitWhenOnInverted`, and the box only appears once the list has something in it.

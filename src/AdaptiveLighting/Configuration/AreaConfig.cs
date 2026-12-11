@@ -27,6 +27,10 @@ public class AreaConfig
 
 	public List<string>? MotionSensors { get; set; }
 
+	/// <summary>Whether this room uses no motion sensor at all, so discovery is not asked.</summary>
+	// An empty MotionSensors list means "discover", so none needs a marker of its own. Wins over the list.
+	public bool? NoMotionSensors { get; set; }
+
 	/// <summary>Sensors outside the room whose movement lights it dimly ahead of anyone coming in, such as the front steps.</summary>
 	/// <remarks>
 	///     Lights at <see cref="AreaSettings.PreOffBrightnessFactor"/> for <see cref="AreaSettings.PreOffSeconds"/>, through
@@ -37,6 +41,10 @@ public class AreaConfig
 
 	/// <summary>Explicit lux sensor id. When present, fully replaces discovery for this slot.</summary>
 	public string? LuxSensor { get; set; }
+
+	/// <summary>Whether this room uses no light-level sensor of its own, so discovery is not asked.</summary>
+	/// <remarks>Wins over <see cref="LuxSensor"/>. <see cref="FollowOutdoorLux"/> still applies.</remarks>
+	public bool? NoLuxSensor { get; set; }
 
 	/// <summary>Whether this room reads <see cref="GlobalConfig.OutdoorLuxSensor"/> when it has no lux sensor of its own.</summary>
 	/// <remarks>

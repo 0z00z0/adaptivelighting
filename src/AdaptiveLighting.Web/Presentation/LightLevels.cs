@@ -33,7 +33,9 @@ public sealed record LightLevelRow(
 	int ColorTempKelvin,
 	bool ColourIsOwn,
 	bool FollowsDaylightCurve,
-	bool CurveIsOwn)
+	bool CurveIsOwn,
+	double RoomBrightnessPct,
+	int RoomColorTempKelvin)
 {
 	/// <summary>Whether this light states anything at all for this period, which is what draws the row's mark.</summary>
 	// The curve counts only where this light claimed it: a light following the room's curve states nothing, and
@@ -56,7 +58,9 @@ public sealed record GroupLevelRow(
 	bool ColourMixed,
 	bool ColourIsOwn,
 	bool FollowsDaylightCurve,
-	bool CurveMixed);
+	bool CurveMixed,
+	double RoomBrightnessPct,
+	int RoomColorTempKelvin);
 
 /// <summary>A light this room states levels for and no longer commands.</summary>
 public sealed record LightLevelOrphan(string EntityId, int PeriodCount);
@@ -157,7 +161,9 @@ public static class LightLevels
 				merged.ColorTempKelvin ?? inherited.ColorTempKelvin,
 				stated?.ColorTempKelvin is not null,
 				merged.FollowDaylightCurve == true,
-				stated?.FollowDaylightCurve == true));
+				stated?.FollowDaylightCurve == true,
+				inherited.BrightnessPct,
+				inherited.ColorTempKelvin));
 		}
 
 		return rows;
@@ -200,7 +206,9 @@ public static class LightLevels
 				period.Any(row => row.ColorTempKelvin != period[0].ColorTempKelvin),
 				period.Any(row => row.ColourIsOwn),
 				following == period.Length,
-				following > 0 && following < period.Length));
+				following > 0 && following < period.Length,
+				first.RoomBrightnessPct,
+				first.RoomColorTempKelvin));
 		}
 
 		return rows;

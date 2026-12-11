@@ -21,7 +21,9 @@ public sealed record RoomLevelRow(
 	LevelSource Brightness,
 	int ColorTempKelvin,
 	LevelSource Colour,
-	bool FollowsDaylightCurve)
+	bool FollowsDaylightCurve,
+	double ScheduleBrightnessPct,
+	int ScheduleColorTempKelvin)
 {
 	/// <summary>Whether this room states anything at all for this period, which is what draws the row's mark.</summary>
 	public bool IsOwn => Brightness == LevelSource.Room || Colour == LevelSource.Room || FollowsDaylightCurve;
@@ -79,7 +81,9 @@ public static class RoomLevels
 				own?.BrightnessPct is not null ? LevelSource.Room : LevelSource.Schedule,
 				own?.ColorTempKelvin ?? period.ColorTempKelvin,
 				own?.ColorTempKelvin is not null ? LevelSource.Room : LevelSource.Schedule,
-				own?.FollowDaylightCurve == true));
+				own?.FollowDaylightCurve == true,
+				period.BrightnessPct,
+				period.ColorTempKelvin));
 		}
 
 		return rows;

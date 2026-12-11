@@ -63,7 +63,7 @@
 				<span class="psl-borrow-group" hidden="@(!OnDefault)">
 					<span class="psl-glyph" aria-hidden="true"></span>
 					<span class="psl-default-text">@DefaultLabel</span>
-					<span class="psl-borrowed">@PlainText</span>
+					<span class="psl-borrowed">@DefaultText</span>
 				</span>
 				<span class="psl-value-group" hidden="@OnDefault">
 					<span class="psl-value @(Mixed is not null ? "psl-mixed" : null)">@(Mixed ?? StepText)</span>
@@ -89,6 +89,10 @@
 	/// <summary>The number in force here: this surface's own, or the one it is borrowing.</summary>
 	[Parameter]
 	public double Value { get; set; }
+
+	/// <summary>The number the leftmost stop borrows; <c>null</c> takes <see cref="Value"/>, right only while it is borrowed.</summary>
+	[Parameter]
+	public double? DefaultValue { get; set; }
 
 	/// <summary>Whether <see cref="Value"/> is borrowed from above, not stated on this surface.</summary>
 	[Parameter]
@@ -222,7 +226,10 @@
 
 	private string PlainText => Format(Shown);
 
-	private string SpokenValue => Mixed ?? (OnDefault ? $"{DefaultLabel}, {PlainText}" : StepText);
+	// Never built from Value alone: on a stated row that is the surface's own number, and the pocket would name it.
+	private string DefaultText => Format(DisplayRounding.Whole(DefaultValue ?? Value));
+
+	private string SpokenValue => Mixed ?? (OnDefault ? $"{DefaultLabel}, {DefaultText}" : StepText);
 
 	private string Format(double value) => Unit is { Length: > 0 } unit ? $"{Invariant(value)} {unit}" : Invariant(value);
 
@@ -273,7 +280,7 @@
 		List<Readout> readouts = new(Max + 1);
 
 		if (Inheritable)
-			readouts.Add(new Readout(PlainText, true, false));
+			readouts.Add(new Readout(DefaultText, true, false));
 
 		for (int index = 0; index < _steps.Count; index++)
 			readouts.Add(new Readout(Describe(_steps[index]), false, _unlisted && index == _position - Offset));
