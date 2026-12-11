@@ -21,6 +21,8 @@ against each other.
 - The room page shows lamps, motion sensors and light-level sensors each under their own heading, in both designs, with one choice per heading: *Detected* lists what the room uses, each with its ×, and what was left out greyed beside it with + to bring it back; *Specific* shows the picker alone; *None*, for motion and light-level sensors, uses none. *Not right? Pick by hand* is gone, and the daylight sensor sits below the three headings. None is stored as `NoMotionSensors` or `NoLuxSensor`.
 - *Don't switch on while* and *Don't switch off while* offer *While on* and *While off* in place of the *while these are off instead* tick-box; the stored fields are unchanged.
 - A brightness or warmth slider dragged to its default stop names the schedule's value, or the room's on a lamp's own row, instead of the value it was showing.
+- A Normal house mode with *Turn this mode on while* entities written into the file no longer forces Normal while one is on, and the dormant-rules notice and warnings no longer count them.
+- Lamplight: a row with nothing to explain draws no (i).
 
 ## [2026.12.2] - 2026-12-11
 

@@ -625,10 +625,9 @@ own and answer differently from every room.
 
 `HouseModeSettings` is the table: Normal uses only a scene, Sleep uses everything, Away and Guest everything
 but the sleep period. The House modes editor shows a setting only where `Uses` says so, and the engine reads
-the period reset through `ResetPeriodOf`. A value a kind does not use stays in the file, so switching the kind
-back restores it, and it does nothing meanwhile. The table mirrors what the engine already did per kind, with
-one gap still read directly: `HouseModeRules` reads `ActivateWhileOn`, the presence reset and the quiet-time
-switch off the option itself, and only the first of those runs on a Normal row a hand edited.
+the forcing entities, the resets and the quiet-time switch through `ForcingEntitiesOf`, `ResetPeriodOf`,
+`ResetsOnMovement` and `NoMovementMinutesOf`. A value a kind does not use stays in the file, so switching the
+kind back restores it, and it does nothing meanwhile, whether the editor or a hand put it there.
 
 **Reset on movement** is three choices over the same two fields: never (`ResetOnPresence` false), any motion
 sensor (true, empty list) and specific sensors (true, a list). Never and any sensor clear the list. Specific

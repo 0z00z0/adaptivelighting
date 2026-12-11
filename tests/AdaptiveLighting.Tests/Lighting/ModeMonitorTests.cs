@@ -1004,6 +1004,16 @@ public sealed class ModeMonitorTests
 	}
 
 	[TestMethod]
+	public void ActivateWhileOn_OnANormalOption_ForcesNothing()
+	{
+		Rig rig = Build(WithActivation("Hjemme", SleepToggle));
+		rig.Ha.SetState(Select, "Borte");
+		rig.Ha.SetState(SleepToggle, "on");
+
+		Assert.AreEqual(ModeKind.Away, rig.Monitor.ActiveKind, "a Normal option uses no forcing entities, whatever the file says");
+	}
+
+	[TestMethod]
 	public void ActivateWhileOn_TwoActive_FirstOptionInListWins()
 	{
 		HouseModeConfig mode = Mode();   // list order: Hjemme, Sover, Borte, Gjester

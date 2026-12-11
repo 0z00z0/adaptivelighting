@@ -102,14 +102,18 @@ public sealed class HouseModeAuthorityTests
 		Assert.AreEqual(2, ModeAuthority.Dormant(global, Day()).ResetTriggerOptions);
 	}
 
-	// The reset target has no reset trigger of its own; ConfigValidator refuses the fields on a Normal option.
+	// The reset target uses neither a reset trigger nor forcing entities, so a hand-edited file cannot make them rules.
 	[TestMethod]
-	public void A_Normal_Option_Is_Never_Counted_As_A_Dormant_Reset()
+	public void A_Normal_Option_Is_Never_Counted_As_A_Dormant_Rule()
 	{
 		GlobalConfig global = House(HouseModeAuthority.HomeAssistant);
 		global.HouseMode!.Options[0].ResetOnPresence = true;
+		global.HouseMode.Options[0].ActivateWhileOn = ["input_boolean.hjemme"];
 
-		Assert.AreEqual(1, ModeAuthority.Dormant(global, Day()).ResetTriggerOptions);
+		DormantModeRules dormant = ModeAuthority.Dormant(global, Day());
+
+		Assert.AreEqual(1, dormant.ResetTriggerOptions);
+		Assert.AreEqual(1, dormant.ActivateWhileOnOptions);
 	}
 
 	// Counted from the document, so a house configuring none of the three has nothing to report and the page

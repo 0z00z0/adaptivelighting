@@ -103,12 +103,12 @@ internal static class HouseModeSectionRules
 			// The same predicates ModeMonitor stands down on, member for member. A rule that was never live under
 			// either authority is not dormant, and saying it is sends somebody looking for an automation that
 			// never ran: Normal is exempt from both no-motion and reset, and a zero minute count arms nothing.
-			if (option.Kind != ModeKind.Normal && option.ActivateAfterNoMotionMinutes is > 0)
+			if (HouseModeSettings.NoMovementMinutesOf(option) is not null)
 				result.AddWarning(
 					$"HouseMode option '{option.Value}' sets ActivateAfterNoMotionMinutes, which is dormant while "
 					+ "HouseMode.Authority is HomeAssistant — only the dropdown moves the house.");
 
-			if (option.ActivateWhileOn.Count > 0)
+			if (HouseModeSettings.ForcingEntitiesOf(option).Count > 0)
 				result.AddWarning(
 					$"HouseMode option '{option.Value}' lists ActivateWhileOn entities, which are dormant while "
 					+ "HouseMode.Authority is HomeAssistant — only the dropdown moves the house.");
