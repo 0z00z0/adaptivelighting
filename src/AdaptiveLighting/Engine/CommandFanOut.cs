@@ -1,3 +1,6 @@
+using System.Reactive.Concurrency;
+using System.Reactive.Disposables;
+
 using AdaptiveLighting.Abstractions;
 
 namespace AdaptiveLighting.Engine;
@@ -19,12 +22,29 @@ internal sealed class CommandFanOut
 
 	private readonly HashSet<string> _leaves;
 
-	public CommandFanOut(ResolvedArea area, IHaContext ha, OverrideDetector detector, ILightActuator actuator)
+	private readonly IScheduler _scheduler;
+	private readonly Func<Action, Action> _underLock;
+
+	// A soft start's second step per lamp, until it fires or a newer command replaces it.
+	private readonly Dictionary<string, SerialDisposable> _pendingSteps = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Between a soft start's step at the minimum and its fade to the target. Not measured.</summary>
+	public static readonly TimeSpan SoftStartGap = TimeSpan.FromSeconds(1);
+
+	public CommandFanOut(
+		ResolvedArea area,
+		IHaContext ha,
+		OverrideDetector detector,
+		ILightActuator actuator,
+		IScheduler scheduler,
+		Func<Action, Action> underLock)
 	{
 		_area = area;
 		_ha = ha;
 		_detector = detector;
 		_actuator = actuator;
+		_scheduler = scheduler;
+		_underLock = underLock;
 
 		foreach (string entry in area.Lights)
 			foreach (string leaf in LeavesOf(entry))
@@ -61,15 +81,14 @@ internal sealed class CommandFanOut
 	/// <summary>Puts <paramref name="command"/> on the area's lights, each light stating its own where it does.</summary>
 	public void Send(LightCommand command, IReadOnlyDictionary<string, LightCommand>? lightCommands = null)
 	{
+		lightCommands = WithMinimums(command, lightCommands);
+
 		// Nothing in this room states a level of its own, so membership is not consulted and every entry gets the
 		// room's command. This branch is the safety property.
 		if (lightCommands is not { Count: > 0 } stated)
 		{
 			foreach (string light in _area.Lights)
-			{
-				_detector.ExpectCommand(light, command);
-				_actuator.Apply(light, command);
-			}
+				Put(light, command);
 
 			return;
 		}
@@ -87,8 +106,7 @@ internal sealed class CommandFanOut
 				if (leaves.All(sent.Contains))
 					continue;
 
-				_detector.ExpectCommand(entry, command);
-				_actuator.Apply(entry, command);
+				Put(entry, command);
 				sent.UnionWith(leaves);
 				continue;
 			}
@@ -106,11 +124,90 @@ internal sealed class CommandFanOut
 				if (!sent.Add(leaf))
 					continue;
 
-				LightCommand own = CommandForLeaf(leaf, stated, command);
-				_detector.ExpectCommand(leaf, own);
-				_actuator.Apply(leaf, own);
+				Put(leaf, CommandForLeaf(leaf, stated, command));
 			}
 		}
+	}
+
+	/// <summary>The command <paramref name="light"/> is actually sent: raised to its minimum while on, never from off.</summary>
+	public LightCommand Floored(string light, LightCommand command) =>
+		command is { On: true, BrightnessPct: > 0 and double pct }
+		&& _area.MinimumPct.TryGetValue(light, out double minimum)
+		&& pct < minimum
+			? command with { BrightnessPct = minimum }
+			: command;
+
+	// A lamp with a minimum beneath a group entry is commanded on its own, through the per-leaf path.
+	private IReadOnlyDictionary<string, LightCommand>? WithMinimums(
+		LightCommand command,
+		IReadOnlyDictionary<string, LightCommand>? stated)
+	{
+		if (!command.On || _area.MinimumPct.Count == 0 || !_leaves.Any(_area.MinimumPct.ContainsKey))
+			return stated;
+
+		Dictionary<string, LightCommand> own = new(StringComparer.OrdinalIgnoreCase);
+
+		foreach (string leaf in _leaves)
+			if (stated?.TryGetValue(leaf, out LightCommand? its) == true)
+				own[leaf] = its;
+			else if (_area.MinimumPct.ContainsKey(leaf))
+				own[leaf] = command;
+
+		return own;
+	}
+
+	// The one place a light is commanded. From off: no fade, or with a minimum the minimum at once and the fade
+	// from there. The detector sees what is sent.
+	private void Put(string entity, LightCommand command)
+	{
+		CancelStep(entity);
+		command = Floored(entity, command);
+
+		if (!command.On || !IsOff(entity))
+		{
+			Apply(entity, command);
+			return;
+		}
+
+		if (_area.MinimumPct.TryGetValue(entity, out double minimum) && command.BrightnessPct is { } pct && pct > minimum)
+		{
+			Apply(entity, command with { BrightnessPct = minimum, TransitionSeconds = 0 });
+			ScheduleStep(entity, command);
+			return;
+		}
+
+		Apply(entity, command with { TransitionSeconds = 0 });
+	}
+
+	private void Apply(string entity, LightCommand command)
+	{
+		_detector.ExpectCommand(entity, command);
+		_actuator.Apply(entity, command);
+	}
+
+	// Unknown and unavailable count as off. A group is off only while every light beneath it is.
+	private bool IsOff(string entity) => !LeavesOf(entity).Any(_ha.IsOn);
+
+	private void ScheduleStep(string entity, LightCommand command)
+	{
+		if (!_pendingSteps.TryGetValue(entity, out SerialDisposable? pending))
+			_pendingSteps[entity] = pending = new SerialDisposable();
+
+		// Not gated on the lamp's state: the first step's echo can arrive after the gap. A hand at the switch cancels.
+		pending.Disposable = _scheduler.Schedule(SoftStartGap, _underLock(() => Apply(entity, command)));
+	}
+
+	private void CancelStep(string entity)
+	{
+		if (_pendingSteps.TryGetValue(entity, out SerialDisposable? pending))
+			pending.Disposable = Disposable.Empty;
+	}
+
+	/// <summary>Drops every soft start still waiting for its second step.</summary>
+	public void CancelSteps()
+	{
+		foreach (SerialDisposable pending in _pendingSteps.Values)
+			pending.Disposable = Disposable.Empty;
 	}
 
 	/// <summary>Commands one light alone, declaring an expectation on it and on every entry that reaches it.</summary>
@@ -135,30 +232,45 @@ internal sealed class CommandFanOut
 			_detector.ExpectCommand(entry, groupOn == command.On ? command : command with { On = groupOn });
 		}
 
-		_detector.ExpectCommand(light, command);
-		_actuator.Apply(light, command);
+		Put(light, command);
 	}
 
 	/// <summary>Commands one entity, with no expectation on any entry above it.</summary>
-	// For a room-wide return, whose captured entities are the area's own entries.
+	// For a room-wide return, whose captured entities are the area's own entries. A group holding a lamp with a
+	// minimum is returned light by light, so the floor reaches it.
 	public void SendAlone(string entityId, LightCommand command)
 	{
-		_detector.ExpectCommand(entityId, command);
-		_actuator.Apply(entityId, command);
+		IReadOnlySet<string> leaves = LeavesOf(entityId);
+
+		if (command.On && !leaves.Contains(entityId) && leaves.Any(_area.MinimumPct.ContainsKey))
+		{
+			_detector.ExpectCommand(entityId, command);
+
+			foreach (string leaf in leaves.Order(StringComparer.Ordinal))
+				Put(leaf, command);
+
+			return;
+		}
+
+		Put(entityId, command);
 	}
 
-	/// <summary>Runs a scene on this area's lights.</summary>
+	/// <summary>Runs a scene on this area's lights: no fade when every one of them is off.</summary>
 	// Declared before the call, as a command would be: the scene's own light changes carry neither a user nor a
 	// parent, which the detector reads as a hand at the switch.
 	public void RunScene(string sceneId, double transitionSeconds)
 	{
-		ExpectSceneOnEveryLight(transitionSeconds);
-		_actuator.ActivateScene(sceneId);
+		double? transition = _leaves.Any(_ha.IsOn) ? null : 0;
+
+		ExpectSceneOnEveryLight(transition ?? transitionSeconds);
+		_actuator.ActivateScene(sceneId, transition);
 	}
 
 	/// <summary>Declares a scene about to run, so its changes are not read as a person's.</summary>
 	public void ExpectSceneOnEveryLight(double transitionSeconds)
 	{
+		CancelSteps();
+
 		foreach (string light in _area.Lights)
 			_detector.ExpectScene(light, transitionSeconds);
 	}

@@ -13,7 +13,7 @@ public interface ILightActuator
 	ActuatorOutcome Apply(string entityId, LightCommand command);
 
 	/// <summary>Applied once on entry to a mode naming a scene; the engine never re-asserts it.</summary>
-	void ActivateScene(string sceneId);
+	void ActivateScene(string sceneId, double? transitionSeconds = null);
 }
 
 /// <summary>What one <see cref="ILightActuator.Apply"/> did.</summary>

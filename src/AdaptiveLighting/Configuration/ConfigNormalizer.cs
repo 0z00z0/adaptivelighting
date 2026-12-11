@@ -111,7 +111,24 @@ public static class ConfigNormalizer
 		foreach (TimePeriodConfig period in config.Periods)
 			period.BrightnessPct = RawBrightness.ToPercent(period.Brightness);
 
+		NormalizeLamps(config);
+
 		return config;
+	}
+
+	// Null when empty, so a document that never set a minimum acquires no Lamps: key.
+	private static void NormalizeLamps(AdaptiveLightingConfig config)
+	{
+		if (config.Lamps is not { } lamps)
+			return;
+
+		Dictionary<string, LampConfig> kept = new(StringComparer.OrdinalIgnoreCase);
+
+		foreach ((string entityId, LampConfig? lamp) in lamps)
+			if (entityId?.Trim() is { Length: > 0 } trimmed && lamp?.MinimumPct is not null)
+				kept[trimmed] = lamp;
+
+		config.Lamps = kept.Count > 0 ? kept : null;
 	}
 
 	/// <summary>Drops empty rows, then lights with nothing left, then the list itself once it holds nothing.</summary>

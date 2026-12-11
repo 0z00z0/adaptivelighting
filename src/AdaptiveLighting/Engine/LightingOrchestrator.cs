@@ -280,6 +280,9 @@ public sealed class LightingOrchestrator : IDisposable
 			// before StartHouseMonitors builds the mode monitor.
 			_motionSensorUnion.UnionWith(resolved.MotionSensors);
 
+			if (_config.Lamps is { Count: > 0 } lamps)
+				resolved = resolved with { MinimumPct = ResolvedArea.MinimumsOf(lamps) };
+
 			if (areaConfig.AreaId is { Length: > 0 } areaId && areaId.Trim() is { Length: > 0 } trimmed)
 				_motionSensorsByArea[trimmed] = resolved.MotionSensors;
 

@@ -60,6 +60,31 @@ public sealed class LightingEngineHostTests
 		Assert.IsFalse(result.Validation.IsValid);
 	}
 
+	// The reader ignores an unknown key, so a minimum the schema dropped would load as no minimum at all.
+	[TestMethod]
+	public void A_Lamp_Minimum_Survives_A_Save_And_A_Reload_And_An_Empty_One_Is_Dropped()
+	{
+		AdaptiveLightingConfig config = Valid();
+		config.Lamps = new() { ["light.reading"] = new LampConfig { MinimumPct = 12.5 }, ["light.other"] = new LampConfig() };
+
+		Assert.IsTrue(BuildHost().Save(config).Written);
+		AdaptiveLightingConfig reloaded = BuildHost().Store.Load();
+
+		Assert.AreEqual(12.5, reloaded.Lamps?["light.reading"].MinimumPct);
+		Assert.IsFalse(reloaded.Lamps!.ContainsKey("light.other"));
+	}
+
+	[TestMethod]
+	[DataRow(0d)]
+	[DataRow(101d)]
+	public void A_Lamp_Minimum_Outside_1_To_100_Is_Refused(double minimum)
+	{
+		AdaptiveLightingConfig config = Valid();
+		config.Lamps = new() { ["light.reading"] = new LampConfig { MinimumPct = minimum } };
+
+		Assert.AreEqual(SaveStatus.Rejected, BuildHost().Save(config).Status);
+	}
+
 	[TestMethod]
 	public void Save_WithNoAreas_IsAccepted()
 	{

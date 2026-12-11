@@ -24,6 +24,9 @@ public class AdaptiveLightingConfig
 	/// <summary>Areas are opt-in: an HA area absent from this list is never touched.</summary>
 	public List<AreaConfig> Areas { get; set; } = [];
 
+	/// <summary>Per-lamp settings by Home Assistant entity id, at the bottom of any group.</summary>
+	public Dictionary<string, LampConfig>? Lamps { get; set; }
+
 	/// <summary>How many areas the engine is meant to be commanding, which is the denominator of "n of m running".</summary>
 	[YamlIgnore]
 	public int ManagedAreaCount => Areas.Count(area => area.Effective(Defaults).Enabled);

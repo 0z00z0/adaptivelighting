@@ -98,7 +98,7 @@ public sealed class CommandLogTests
 		public ActuatorOutcome Apply(string entityId, LightCommand command) =>
 			throw new InvalidOperationException("No connection to Home Assistant");
 
-		public void ActivateScene(string sceneId) => throw new InvalidOperationException("No connection to Home Assistant");
+		public void ActivateScene(string sceneId, double? transitionSeconds = null) => throw new InvalidOperationException("No connection to Home Assistant");
 	}
 
 	[TestMethod]
