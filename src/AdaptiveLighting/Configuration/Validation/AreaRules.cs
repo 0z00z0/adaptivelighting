@@ -178,9 +178,26 @@ internal static class AreaRules
 		if (knownEntityIds is null)
 			return;
 
-		foreach (string entityId in EnumerateAreaEntities(area))
+		foreach ((string field, string entityId) in EnumerateAreaEntities(area))
 			if (!knownEntityIds.Contains(entityId))
-				result.AddAreaError(area, $"Names '{entityId}', which Home Assistant does not know. Check it for typos, or remove it.");
+				result.AddAreaError(area, $"“{field}” names '{entityId}', which Home Assistant does not know. Check it for typos, or remove it.");
+
+		// A media player or helper here may come and go. Unknown reads as neither on nor off at run time, so it
+		// neither holds nor blocks, and the room keeps running.
+		WarnUnknown(area, "Don't switch on while", area.IgnoreWhenOn, knownEntityIds, result);
+		WarnUnknown(area, "Don't switch off while", area.KeepLitWhenOn, knownEntityIds, result);
+	}
+
+	private static void WarnUnknown(
+		AreaConfig area,
+		string field,
+		List<string>? entities,
+		IReadOnlyCollection<string> knownEntityIds,
+		ValidationResult result)
+	{
+		foreach (string entityId in entities ?? [])
+			if (!knownEntityIds.Contains(entityId))
+				result.AddAreaWarning(area, $"“{field}” names '{entityId}', which Home Assistant does not know. Remove it there, or fix the id.");
 	}
 
 	/// <summary>The two per-room scenes. A bad one warns: the room still lights, by its own levels.</summary>
@@ -205,29 +222,24 @@ internal static class AreaRules
 		}
 	}
 
-	private static IEnumerable<string> EnumerateAreaEntities(AreaConfig area)
+	/// <summary>The entities whose absence counts against the room, each with its field's label on the room page.</summary>
+	private static IEnumerable<(string Field, string EntityId)> EnumerateAreaEntities(AreaConfig area)
 	{
 		foreach (string light in area.Lights ?? [])
-			yield return light;
+			yield return ("Lights", light);
 
 		foreach (string sensor in area.MotionSensors ?? [])
-			yield return sensor;
+			yield return ("Motion sensors", sensor);
 
 		foreach (string leadIn in area.LeadInSensors ?? [])
-			yield return leadIn;
-
-		foreach (string blocker in area.IgnoreWhenOn ?? [])
-			yield return blocker;
-
-		foreach (string holder in area.KeepLitWhenOn ?? [])
-			yield return holder;
+			yield return ("Light dimly when these see movement", leadIn);
 
 		if (area.LuxSensor is { Length: > 0 } lux)
-			yield return lux;
+			yield return ("Light-level sensor", lux);
 
 		foreach (LightLevelOverride light in area.LightLevels ?? [])
 			if (light.EntityId is { Length: > 0 } stated && stated.Trim() is { Length: > 0 } trimmed)
-				yield return trimmed;
+				yield return ("Brightness and warmth", trimmed);
 	}
 
 	/// <summary>One settings block, whether it is the house defaults or one room's effective settings.</summary>

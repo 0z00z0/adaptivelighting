@@ -477,6 +477,12 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 				string.Equals(error.AreaId, room.AreaId, StringComparison.Ordinal))
 			: null;
 
+	/// <summary>The validator's warnings about this room, which still runs.</summary>
+	public IReadOnlyList<AreaWarning> AreaWarnings =>
+		Validation is { } validation && Area is { } room
+			? [.. validation.AreaWarnings.Where(warning => string.Equals(warning.AreaId, room.AreaId, StringComparison.Ordinal))]
+			: [];
+
 	/// <summary>Records that the document has moved ahead of the file, and starts the timer that catches it up.</summary>
 	/// <remarks>Re-validates here so a problem is on screen before the write is attempted. Nothing on this path
 	/// writes; <see cref="Commit"/> is the only thing that does.</remarks>

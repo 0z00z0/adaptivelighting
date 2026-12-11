@@ -87,6 +87,21 @@ else
 		</div>
 	}
 
+	@if (_model.AreaWarnings is { Count: > 0 } warnings)
+	{
+		<div class="notice warn info-host">
+			<span class="info-line">
+				<strong>@ValidationHeadline.Warnings(warnings.Count)</strong>
+				<InfoPopover Label="Worth knowing" Severity="InfoSeverity.Warn">
+					@foreach (AreaWarning warning in warnings)
+					{
+						<span class="info-para">@ValidationWording.Plain(warning.Message)</span>
+					}
+				</InfoPopover>
+			</span>
+		</div>
+	}
+
 	<section class="panel room-card">
 		<div class="room-card-head">
 			<span class="room-card-title">How this room behaves</span>

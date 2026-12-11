@@ -97,17 +97,33 @@ else
 						<span class="info-para">Everything else still works, and can still be saved.</span>
 						@foreach (AreaError areaError in validation.AreaErrors)
 						{
-							<span class="info-para"><strong>@areaError.AreaName</strong>: @ValidationWording.Plain(areaError.Message)</span>
+							<span class="info-para">
+								<strong>@areaError.AreaName</strong>: @ValidationWording.Plain(areaError.Message)
+								@if (HouseView.RoomHref(areaError.AreaId) is { } href)
+								{
+									<a href="@href">Open room</a>
+								}
+							</span>
 						}
 					</Info>
 				</span>
 			}
-			@if (validation.Warnings.Count > 0)
+			@if (validation.WarningCount > 0)
 			{
 				<span class="info-line">
-					<strong>@ValidationHeadline.Warnings(validation.Warnings.Count)</strong>
+					<strong>@ValidationHeadline.Warnings(validation.WarningCount)</strong>
 					<Info Label="Worth knowing" Severity="InfoSeverity.Warn">
 						<span class="info-para">None of these stops anything.</span>
+						@foreach (AreaWarning areaWarning in validation.AreaWarnings)
+						{
+							<span class="info-para">
+								<strong>@areaWarning.AreaName</strong>: @ValidationWording.Plain(areaWarning.Message)
+								@if (HouseView.RoomHref(areaWarning.AreaId) is { } href)
+								{
+									<a href="@href">Open room</a>
+								}
+							</span>
+						}
 						@foreach (string warning in validation.Warnings)
 						{
 							<span class="info-para">@ValidationWording.Plain(warning)</span>

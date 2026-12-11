@@ -387,4 +387,7 @@ value out of range. Two periods or two rooms may share a name.
 
 Others only cost you one room: an `AreaId` that is not in the registry, an entity id Home Assistant
 does not know, a room that resolves no lights or no motion sensors. That room is skipped, the rest
-keep running, and the message names the real ids.
+keep running, and the message names the field and the real ids.
+
+An unknown id in `IgnoreWhenOn` or `KeepLitWhenOn` only warns: the room keeps running, the missing
+entity neither blocks nor holds, and it counts as soon as it appears.

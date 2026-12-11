@@ -365,6 +365,30 @@ public sealed class HoldLitTests
 		Assert.AreEqual(AreaState.AutoActive, t.Area.State, $"'{state}' is not 'off' either, so it must not pin the room dark");
 	}
 
+	[TestMethod]
+	public void A_KeepLitWhenOn_Entity_That_Appears_Later_Holds_Without_A_Restart()
+	{
+		Fixture t = Lit([Holder]);
+
+		t.Ha.SetState(Holder, "on");
+		Advance(t, TimeSpan.FromSeconds(VacancySeconds + PreOffSeconds + 60));
+
+		Assert.AreEqual(AreaState.AutoActive, t.Area.State);
+		Assert.AreEqual(0, t.Actuator.Applied.Count);
+	}
+
+	[TestMethod]
+	public void An_IgnoreWhenOn_Entity_That_Appears_Later_Blocks_Without_A_Restart()
+	{
+		Fixture t = Build(ignoreWhenOn: [Blocker]);
+
+		t.Ha.SetState(Blocker, "on");
+		t.Ha.Trigger(Motion, "on");
+
+		Assert.AreEqual(AreaState.AutoVacant, t.Area.State);
+		Assert.AreEqual(0, t.Actuator.Applied.Count);
+	}
+
 	private static void Seed(FakeHaContext ha, string entityId, string state)
 	{
 		if (!string.Equals(state, "(absent)", StringComparison.Ordinal))
