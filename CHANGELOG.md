@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- A lamp whose power is cut at the wall stays in its room when the engine starts or saves, and is lit on the next movement once power is back; a room is no longer reported as having no lamps because its only lamp was unpowered, and it no longer loses its colour temperature or dimming because of it.
+
 ## [2026.12.1] - 2026-12-11
 
 - An entity Home Assistant does not know in *Don't switch on while* or *Don't switch off while* is a warning, not a skipped room: it neither holds nor blocks, and counts once it appears. Each such message, and each skipped-room message, names the field, with a link to the room.

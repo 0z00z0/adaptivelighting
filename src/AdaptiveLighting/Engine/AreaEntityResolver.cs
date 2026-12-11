@@ -168,9 +168,9 @@ public sealed class AreaEntityResolver
 	}
 
 	/// <summary>What <paramref name="areaId"/> yields on its own, by the same rules <see cref="TryResolve"/> uses.</summary>
-	// The exclude label, the group de-duplication and IsLive all apply. An area the registry does not know yields
-	// nothing, and so does one whose own registration carries the exclude label, which keeps auto-discovery from
-	// proposing it.
+	// The exclude label, the group de-duplication and the state checks all apply. An area the registry does not
+	// know yields nothing, and so does one whose own registration carries the exclude label, which keeps
+	// auto-discovery from proposing it.
 	public AreaDiscovery DiscoverArea(string areaId)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(areaId);
@@ -217,10 +217,10 @@ public sealed class AreaEntityResolver
 			notExcluded = included;
 		}
 
-		if (notExcluded.Where(IsLive).ToList() is { Count: 0 })
+		if (notExcluded.Where(HasState).ToList() is { Count: 0 })
 			return notExcluded.Count == 1
-				? "has one light here, but it is unavailable in Home Assistant right now."
-				: $"has {notExcluded.Count} lights here, but they are all unavailable in Home Assistant right now.";
+				? "has one light here, but Home Assistant has it disabled or not loaded."
+				: $"has {notExcluded.Count} lights here, but Home Assistant has them all disabled or not loaded.";
 
 		// The group and per-device passes only ever narrow a non-empty candidate list or fall back to it, never
 		// empty it, so this is unreached in practice. Kept as the honest answer if that ever stops holding.
@@ -473,10 +473,11 @@ public sealed class AreaEntityResolver
 	// What the area's fixtures say about colour and brightness. A light with no readable
 	// supported_color_modes said nothing and is not counted, so every answer stays null while a house is still
 	// starting up: absence of evidence must not resolve every room to equal channels, nor take a command away
-	// from one that can still take it.
+	// from one that can still take it. Read once, so a silent lamp turns every "no" into null.
 	private (bool? ColorTemp, bool? AnyColour, bool? Brightness) ColourCapabilityOf(List<string> lights)
 	{
 		bool anyAnswered = false;
+		bool anySilent = false;
 		bool anyColourTemp = false;
 		bool anyColourChannel = false;
 		bool anyBrightness = false;
@@ -485,7 +486,10 @@ public sealed class AreaEntityResolver
 		{
 			IReadOnlyList<string> modes = _ha.AttrStringList(light, SupportedColorModesAttribute);
 			if (modes.Count == 0)
+			{
+				anySilent |= IsSilent(light);
 				continue;
+			}
 
 			anyAnswered = true;
 
@@ -508,9 +512,11 @@ public sealed class AreaEntityResolver
 		if (!anyAnswered)
 			return (null, null, null);
 
-		bool? colorTemp = anyColourTemp ? true : anyColourChannel ? false : null;
+		bool? colorTemp = anyColourTemp ? true : anyColourChannel && !anySilent ? false : null;
 
-		return (colorTemp, anyColourTemp || anyColourChannel, anyBrightness);
+		return (colorTemp, YesOrUnproven(anyColourTemp || anyColourChannel), YesOrUnproven(anyBrightness));
+
+		bool? YesOrUnproven(bool yes) => yes ? true : anySilent ? null : false;
 	}
 
 	// Re-runs discovery without the include label, because an area with no lights at all must not be told to go
@@ -538,29 +544,51 @@ public sealed class AreaEntityResolver
 			.Where(id => id.HasDomain(LightDomain))
 			.Where(id => !IsExcluded(id))
 			.Where(id => !respectIncludeLabel || IsIncluded(id))
-			.Where(IsLive)
+			.Where(HasState)
 			.Distinct(StringComparer.Ordinal)
 			.ToList();
 
-		return PreferGroups(areaId, candidates, GroupRules.Lights, id => id.HasDomain(LightDomain));
+		return PreferGroups(areaId, WithoutDarkGroups(areaId, candidates), GroupRules.Lights, id => id.HasDomain(LightDomain));
 	}
+
+	// An unavailable HA group has no entity_id attribute; beside dark bulbs it may be theirs and command them twice.
+	private List<string> WithoutDarkGroups(string areaId, List<string> candidates)
+	{
+		if (!candidates.Any(id => IsSilent(id) && HasDevice(id)))
+			return candidates;
+
+		List<string> held = [.. candidates.Where(id => IsSilent(id) && !HasDevice(id) && !IsGroup(id))];
+
+		if (held.Count > 0)
+			_logger.LogInformation(
+				"Area '{Area}': {Held} is unavailable and has no device, so it may be a light group whose bulbs are here and "
+				+ "unavailable too. Those bulbs are used on their own until the room is next built.",
+				areaId, string.Join(", ", held));
+
+		return [.. candidates.Except(held, StringComparer.Ordinal)];
+	}
+
+	private bool HasDevice(string entityId) => _registry.DeviceOf(entityId) is { Length: > 0 };
 
 	/// <summary>What one domain's groups are called, and what keeping a group alongside its own members costs there.</summary>
 	// The selection is identical across the three domains; only the wording of the harm differs.
 	// OneEntityPerDevice says whether several entities of this kind on one device are the same thing.
+	// KeepsUnpowered says whether an unavailable or unknown entity still belongs: a lamp does, a sensor does not.
 	private sealed record GroupRules(
 		string Noun,
 		string Members,
 		string DoubleCost,
 		string ReachCost,
-		bool OneEntityPerDevice)
+		bool OneEntityPerDevice,
+		bool KeepsUnpowered = false)
 	{
 		public static readonly GroupRules Lights = new(
 			"light",
 			"bulbs",
 			"commanding both would command those bulbs twice",
 			"Two areas commanding the same bulbs set each other's brightness and switch each other off.",
-			OneEntityPerDevice: true);
+			OneEntityPerDevice: true,
+			KeepsUnpowered: true);
 
 		// The device rule is off here. For a light a device is one lamp, while for motion it is a controller, and a
 		// multi-zone presence sensor exposes genuinely different detection zones on one. Collapsing those blinds
@@ -637,7 +665,7 @@ public sealed class AreaEntityResolver
 			List<string> alone = [.. unclaimed
 				.Where(qualifies)
 				.Where(member => !IsExcluded(member))
-				.Where(IsLive)];
+				.Where(member => rules.KeepsUnpowered ? HasState(member) : IsLive(member))];
 
 			_logger.LogWarning(
 				"Area '{Area}': {Kind} group '{Group}' shares {Shared} of its {Members} with {Rivals} while containing neither, "
@@ -916,10 +944,17 @@ public sealed class AreaEntityResolver
 	private static string RivalsOf(List<string> kept, Dictionary<string, IReadOnlySet<string>> coverage, IReadOnlySet<string> covers) =>
 		string.Join(", ", kept.Where(id => coverage.TryGetValue(id, out IReadOnlySet<string>? theirs) && theirs.Overlaps(covers)));
 
-	/// <summary>Whether the entity is something Home Assistant can actually act on right now.</summary>
-	// The registry lists rows: a disabled or never-loaded entity still comes back from EntitiesInArea with no
-	// state at all, and unavailable and unknown go too. The cost is that a lamp offline at start-up stays out of
-	// its area until the engine is rebuilt, which the Configuration page can do without a restart.
+	// A disabled registry row has no state. Unavailable stays: an unpowered lamp is still the room's.
+	private bool HasState(string entityId)
+	{
+		if (_ha.GetState(entityId) is not null)
+			return true;
+
+		_logger.LogDebug("Ignoring {EntityId}: a registry entry with no state is not a device.", entityId);
+		return false;
+	}
+
+	// Sensors only. One offline at start-up stays out until the next rebuild.
 	private bool IsLive(string entityId)
 	{
 		EntityState? state = _ha.GetState(entityId);
