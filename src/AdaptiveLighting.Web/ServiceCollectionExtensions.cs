@@ -2,6 +2,7 @@ using AdaptiveLighting.Hosting;
 using AdaptiveLighting.Web.Services;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AdaptiveLighting.Web;
 
@@ -28,6 +29,10 @@ public static class ServiceCollectionExtensions
 
 		// The record's other feed: the engine's own rebuilds, which never reach Home Assistant as an area event.
 		services.AddHostedService<EngineNoticeRecorder>();
+
+		// One reader of the recorder for every open dashboard. TryAdd so a host without NetDaemon can stand in its own.
+		services.TryAddSingleton<IRecorderHistory, NetDaemonRecorderHistory>();
+		services.AddSingleton<RecordedLevels>();
 
 		// Scoped, so an edit to a shared document stays inside one circuit.
 		services.AddScoped<DocumentCache>();

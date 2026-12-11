@@ -8,6 +8,7 @@
 @inject DocumentCache Documents
 @inject ModeService Service
 @inject HaCatalog Catalog
+@inject RecordedLevels Recorded
 @inject ILogger<Dashboard> Logger
 
 <PageTitle>Dashboard &mdash; Adaptive lighting</PageTitle>
@@ -27,7 +28,7 @@ else
 	@* On the clock: the now-line walks and the tiles follow each report. *@
 	<TickRegion Clock="@_model">
 		<Timeline Model="_model" />
-		<RoomTiles Rooms="_model.Rooms" Hidden="_model.HiddenRooms" />
+		<RoomTiles Rooms="_model.Rooms" Hidden="_model.HiddenRooms" GraphOf="_model.GraphOf" />
 		<WorthKnowing Model="_model" />
 	</TickRegion>
 }
@@ -38,7 +39,7 @@ else
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
-		_model = new DashboardPageModel(Cache, Log, Engine, Documents, Service, Catalog, Logger, work => InvokeAsync(work));
+		_model = new DashboardPageModel(Cache, Log, Engine, Documents, Service, Catalog, Logger, work => InvokeAsync(work), Recorded);
 		_model.Changed += StateHasChanged;
 		_model.Start();
 	}

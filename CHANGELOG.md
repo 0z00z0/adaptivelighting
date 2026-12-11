@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- Each room tile on the dashboard shows its day in both designs: the brightness its lamps reported over the last 24 hours, the level planned for the next 6 hours as a dashed line, a band for the colour temperature, the lowest and highest value, and marks at now, midnight and noon. The (i) beside *Rooms* explains the lines. The Web design gains a *Rooms* section of tiles to carry it.
+
 ## [2026.12.2] - 2026-12-11
 
 - A lamp, motion sensor, lead-in sensor or light-level sensor that Home Assistant does not know is a warning about the room, not a skipped room. The same goes for a light named under *Brightness and warmth*.

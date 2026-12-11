@@ -1964,6 +1964,24 @@ is what the engine is running.
 
 `BoardView.Band` turns those stretches into percentages of the board's width and decides nothing else.
 
+### A room tile's graph: the recorder behind, the engine ahead
+
+The past line is what the room's bulbs reported, read from Home Assistant's recorder with
+`history/history_during_period` over the app's own NetDaemon connection (`IHomeAssistantRunner.CurrentConnection`).
+Attributes are needed for brightness, and an attribute-only change is not "significant" to the recorder, so the
+command asks for full rows. `RecordedLevels` is one singleton for every open dashboard: it asks at most every
+5 minutes, the first time for the whole day in one call for all rooms, afterwards only from its last answer. A
+room's level at an instant is the mean over its bulbs that answer, an off bulb counting 0; a stretch where none
+answers is a gap.
+
+The line ahead is `LightingEngineHost.PlanOf`, one step per period start for the next 6 hours, resolved by the
+room's own `TargetResolver`: the room's and each light's own levels, the daylight curve at today's reading, the
+sleep cap, every bulb's minimum, and the house mode each period start would write (`HouseAhead`, the same rule
+as `PeriodTracker.OnPeriodEntered`). Blends are not drawn; each step starts at its boundary. Where a dropdown
+picks the period nothing is drawn ahead, because no boundary can be known. The page never derives a level.
+
+The graph is read after the dashboard's first draw and redrawn once a minute from the cache.
+
 ### The activity record renders per event, the engine publishes per area
 
 One house-level change causes **every switched-on room** to publish its own snapshot. `ActivityView.Rows`
