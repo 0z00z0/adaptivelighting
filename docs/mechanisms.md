@@ -1261,6 +1261,25 @@ it can see, and the four bulbs stay lit. Nothing about that is visible from the 
   otherwise fill the default view.
 - A group entity that is itself unavailable is not counted: its members are.
 
+### An unpowered lamp stays in its room
+
+A wall switch that cuts a lamp's power leaves it `unavailable` in Home Assistant. Discovery keeps such a lamp,
+and an `unknown` one, as a member of its room (`AreaEntityResolver.HasState`); only a registry row with no state
+at all, a disabled or never-loaded entity, is left out. A room built while its only lamp is unpowered therefore
+runs, counts the lamp as not responding, and lights it on the first movement after power returns. Sensors keep
+the stricter `IsLive`, which drops both readings.
+
+- Every lamp path takes the same rule: discovery, the include and exclude labels, the members promoted out of
+  overlapping groups, the per-device folding and this app's light groups. An explicit lamp list was never
+  filtered.
+- An unavailable Home Assistant light group writes no `entity_id` attribute, so it reads as a lamp with no
+  device. A group is unavailable only while every member is, so where the room also holds an unavailable lamp
+  with a device, the deviceless one is held back and the bulbs are used on their own until the next rebuild;
+  keeping both would command those bulbs twice. Beside live lamps only, it is kept.
+- Commands to an unavailable lamp are sent as to any other; Home Assistant skips an unavailable entity in a
+  service call. Its return to on or off is a radio, not a hand (see *A bulb leaving or rejoining its group is
+  not a hand*).
+
 ### Motion sensor batteries
 
 For each motion sensor a room uses, the resolver finds the battery entities on the sensor's own device through
@@ -1763,6 +1782,12 @@ The last two rows are the same silence to a single tri-state, which is why `Reso
 *nothing has colour*. A light with no readable `supported_color_modes` is not counted at all, so a house still
 starting up falls in the fourth row and keeps its kelvin until a fixture says otherwise; resolving it to
 anything else would strip colour from every room until the next rebuild.
+
+A lamp reading `unavailable` or `unknown` with no `supported_color_modes` turns every "no" in the room into
+*not known*: kelvin stays, colour stays, and the room page keeps its dimming and colour controls. The live lamps
+beside it cannot prove what it lacks, and the answer is held until the next rebuild, long after its power is
+back. A silent lamp that still carries its modes, as Home Assistant restores from its registry, counts like any
+other.
 
 Row three is not a member of `ColorControl`. That enum's ordinals are pinned and an unknown member name is a
 `FormatException` at start-up in an older engine, so "no colour" is `ResolvedArea.CommandsColour` instead — a
@@ -2907,8 +2932,8 @@ document settles on what both surfaces already show.
 - A light told to fade to where it already is visibly restarts the fade.
 - Three availability predicates exist and are not one: `IsAvailable` drops a null state and
   `unavailable` but keeps `unknown`; `AsUsableState` drops `unknown` too, so a house-mode select sitting on
-  `unknown` classifies as no mode; `AreaEntityResolver.IsLive` also drops it, because an entity that has never
-  reported is indistinguishable from absent when pre-populating rooms.
+  `unknown` classifies as no mode; `AreaEntityResolver.IsLive` also drops it for sensors, because a sensor that
+  has never reported is indistinguishable from absent. A lamp on `unknown` stays in its room.
 - `IsOff` is not `!IsOn`. Both are false for an unavailable entity.
 - In `LightAudit`, accusing words match whole underscore-separated segments while excusing words match
   substrings — Norwegian buries them in compounds, and bare `oven` means "above".

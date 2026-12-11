@@ -95,7 +95,7 @@ public sealed class AreaEntityResolverTests
 	}
 
 	[TestMethod]
-	public void An_Unavailable_Light_Is_Not_Discovered()
+	public void An_Unavailable_Light_Is_Still_Discovered()
 	{
 		FakeHaContext ha = new FakeHaContext();
 		FakeAreaRegistry registry = new FakeAreaRegistry();
@@ -106,13 +106,12 @@ public sealed class AreaEntityResolverTests
 
 		Resolver(ha, registry).TryResolve(new AreaConfig { AreaId = "tilbygg" }, new AreaSettings(), out ResolvedArea? area, out _);
 
-		CollectionAssert.AreEqual(new[] { "light.wiz" }, area!.Lights.ToArray(),
-			"a light the engine cannot reach is a light it cannot dim");
+		CollectionAssert.AreEqual(new[] { "light.wiz", "light.tuya_offline" }, area!.Lights.ToArray(),
+			"a lamp whose wall switch is off is still the room's lamp");
 	}
 
-	/// <summary>A light stuck on <c>unknown</c> has never reported, so it is dropped like an unavailable one.</summary>
 	[TestMethod]
-	public void An_Unknown_Light_Is_Not_Discovered_Any_More_Than_An_Unavailable_One()
+	public void An_Unknown_Light_Is_Still_Discovered()
 	{
 		FakeHaContext ha = new FakeHaContext();
 		FakeAreaRegistry registry = new FakeAreaRegistry();
@@ -123,8 +122,160 @@ public sealed class AreaEntityResolverTests
 
 		Resolver(ha, registry).TryResolve(new AreaConfig { AreaId = "tilbygg" }, new AreaSettings(), out ResolvedArea? area, out _);
 
-		CollectionAssert.AreEqual(new[] { "light.wiz" }, area!.Lights.ToArray(),
-			"a light that has never reported is as dead for discovery as an unavailable one");
+		CollectionAssert.AreEqual(new[] { "light.wiz", "light.never_reported" }, area!.Lights.ToArray());
+	}
+
+	// ===================== a lamp without power stays in its room =====================
+
+	[TestMethod]
+	public void A_One_Lamp_Room_Whose_Lamp_Is_Unpowered_Still_Resolves()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_tak", "binary_sensor.bod_motion"];
+		ha.SetState("light.bod_tak", "unavailable");
+		ha.SetState("binary_sensor.bod_motion", "off", new() { ["device_class"] = "motion" });
+
+		bool ok = Resolver(ha, registry).TryResolve(new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? area, out string? error);
+
+		Assert.IsTrue(ok, error);
+		CollectionAssert.AreEqual(new[] { "light.bod_tak" }, area!.Lights.ToArray());
+	}
+
+	[TestMethod]
+	public void A_One_Lamp_Room_Whose_Lamp_Has_No_State_Still_Has_No_Lamps()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_tak", "binary_sensor.bod_motion"];
+		ha.SetState("binary_sensor.bod_motion", "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = Resolver(ha, registry);
+		bool ok = resolver.TryResolve(new AreaConfig { AreaId = "bod" }, new AreaSettings(), out _, out _);
+
+		Assert.IsFalse(ok, "a disabled registry row is not a lamp");
+		StringAssert.Contains(resolver.ExplainWhyNotARoom("bod"), "disabled");
+	}
+
+	[TestMethod]
+	public void Labels_Still_Decide_For_An_Unpowered_Lamp()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.kept", "light.unlabelled", "light.excluded"];
+		registry.Labels["light.kept"] = ["light"];
+		registry.Labels["light.excluded"] = ["light", "adaptive_exclude"];
+		ha.SetState("light.kept", "unavailable");
+		ha.SetState("light.unlabelled", "unavailable");
+		ha.SetState("light.excluded", "unavailable");
+
+		GlobalConfig global = Labelled();
+		global.IncludeLabel = "light";
+
+		Assert.IsTrue(Resolver(ha, registry, global).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEqual(new[] { "light.kept" }, area!.Lights.ToArray());
+	}
+
+	// An unavailable Home Assistant light group writes no entity_id attribute, so it reads as a lamp of its own. Its
+	// members going dark with it are the sign it may be their group; keeping both would command them twice.
+	[TestMethod]
+	public void An_Unpowered_Group_Without_Its_Member_List_Does_Not_Double_Its_Unpowered_Bulbs()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_alle", "light.bod_a", "light.bod_b"];
+		registry.Devices["light.bod_a"] = "device_a";
+		registry.Devices["light.bod_b"] = "device_b";
+		ha.SetState("light.bod_alle", "unavailable");
+		ha.SetState("light.bod_a", "unavailable");
+		ha.SetState("light.bod_b", "unavailable");
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEquivalent(new[] { "light.bod_a", "light.bod_b" }, area!.Lights.ToArray());
+	}
+
+	[TestMethod]
+	public void An_Unpowered_Light_With_No_Device_Is_Kept_When_Nothing_Else_Could_Be_Its_Members()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_alle", "light.bod_lampe"];
+		registry.Devices["light.bod_lampe"] = "device_lampe";
+		ha.SetState("light.bod_alle", "unavailable");
+		ha.SetState("light.bod_lampe", "off");
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEquivalent(new[] { "light.bod_alle", "light.bod_lampe" }, area!.Lights.ToArray(),
+			"a group goes unavailable only when every member does, so a live lamp cannot be one of its members");
+	}
+
+	[TestMethod]
+	public void A_Light_Group_Of_This_App_Keeps_Its_Unpowered_Lamp()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_tak", "light.bod_lampe"];
+		ha.SetState("light.bod_tak", "off");
+		ha.SetState("light.bod_lampe", "unavailable");
+
+		AreaConfig config = new()
+		{
+			AreaId = "bod",
+			Groups = [new LightGroupConfig { Id = "g1", Name = "Lampe", Lights = ["light.bod_lampe"] }]
+		};
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(config, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEqual(new[] { "light.bod_lampe" }, area!.Groups[0].Lights.ToArray());
+		Assert.AreEqual(0, area.Groups[0].Orphans.Count, "an unpowered lamp is not a lamp that left the room");
+	}
+
+	// Capability is read once at resolution, and an unpowered lamp may carry no supported_color_modes at all. Its
+	// silence must not let the live lamps beside it decide that the room cannot take a kelvin or a dimming level.
+	[TestMethod]
+	public void An_Unpowered_Lamp_Does_Not_Freeze_The_Room_Out_Of_Kelvin_Or_Dimming()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_tak", "light.bod_rgb", "light.bod_bryter"];
+		ha.SetState("light.bod_tak", "unavailable");
+		ha.SetState("light.bod_rgb", "off", new() { ["supported_color_modes"] = new[] { "rgb" } });
+		ha.SetState("light.bod_bryter", "off", new() { ["supported_color_modes"] = new[] { "onoff" } });
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? withRgb, out string? error), error);
+		Assert.IsNull(withRgb!.LightsSupportColorTemp, "the unpowered lamp may well take a kelvin");
+		Assert.AreEqual(ColorControl.Kelvin, withRgb.EffectiveColorControl);
+
+		registry.Areas["bod"] = ["light.bod_tak", "light.bod_bryter"];
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? withSwitch, out error), error);
+		Assert.IsNull(withSwitch!.LightsSupportBrightness, "the unpowered lamp may well dim");
+		Assert.IsNull(withSwitch.LightsSupportAnyColour);
+
+		// The control: the same room with the lamp answering decides as it always did.
+		ha.SetState("light.bod_tak", "off", new() { ["supported_color_modes"] = new[] { "onoff" } });
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? answered, out error), error);
+		Assert.IsFalse(answered!.LightsSupportBrightness);
+	}
+
+	// An unpowered lamp that still carries its modes, as one Home Assistant restored from its registry does, is
+	// evidence like any other.
+	[TestMethod]
+	public void An_Unpowered_Lamp_That_Still_Reports_Its_Modes_Counts_As_Evidence()
+	{
+		FakeHaContext ha = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["bod"] = ["light.bod_tak", "light.bod_rgb"];
+		ha.SetState("light.bod_tak", "unavailable", new() { ["supported_color_modes"] = new[] { "hs" } });
+		ha.SetState("light.bod_rgb", "off", new() { ["supported_color_modes"] = new[] { "rgb" } });
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(
+			new AreaConfig { AreaId = "bod" }, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		Assert.IsFalse(area!.LightsSupportColorTemp);
 	}
 
 	[TestMethod]
@@ -1251,7 +1402,7 @@ public sealed class AreaEntityResolverTests
 	}
 
 	[TestMethod]
-	public void DiscoverArea_Does_Not_Offer_A_Ghost_The_Engine_Would_Drop()
+	public void DiscoverArea_Offers_An_Unpowered_Lamp_But_Not_A_Disabled_Row()
 	{
 		FakeHaContext ha = new FakeHaContext();
 		FakeAreaRegistry registry = new FakeAreaRegistry();
@@ -1262,8 +1413,8 @@ public sealed class AreaEntityResolverTests
 
 		AreaDiscovery found = Resolver(ha, registry).DiscoverArea("stue");
 
-		CollectionAssert.AreEqual(new[] { "light.stue_tak" }, found.Lights.ToArray(),
-			"offering an entity discovery excludes would be inviting somebody to configure a light that cannot work");
+		CollectionAssert.AreEqual(new[] { "light.stue_tak", "light.offline_bulb" }, found.Lights.ToArray(),
+			"the picker offers what the engine will drive, and only that");
 	}
 
 	[TestMethod]

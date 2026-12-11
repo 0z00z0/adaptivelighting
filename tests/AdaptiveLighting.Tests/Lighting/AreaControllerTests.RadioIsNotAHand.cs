@@ -1,4 +1,7 @@
+using AdaptiveLighting.Configuration;
 using AdaptiveLighting.Engine;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Fixture = AdaptiveLighting.Tests.Common.AreaFixture;
 
@@ -88,6 +91,37 @@ public sealed partial class AreaControllerTests
 		Advance(t, TimeSpan.FromSeconds(30));
 		t.Ha.Trigger(group, "off", null, PhysicalDevice());
 		Assert.AreEqual(AreaState.SuppressedOff, t.Area.State, "a real off on the group is still read as a person");
+	}
+
+	// A wall switch cut the only lamp's power while the engine was built: the room keeps it, reports it as not
+	// responding, reads its return as no person's doing, and lights it on the next movement.
+	[TestMethod]
+	public void A_Room_Built_While_Its_Only_Lamp_Is_Unpowered_Lights_It_Once_Power_Returns()
+	{
+		FakeHaContext states = new FakeHaContext();
+		FakeAreaRegistry registry = new FakeAreaRegistry();
+		registry.Areas["test_area"] = [Light, Motion];
+		states.SetState(Light, "unavailable");
+		states.SetState(Motion, "off", new() { ["device_class"] = "motion" });
+
+		AreaEntityResolver resolver = new(states, registry, new GlobalConfig(), NullLogger.Instance);
+		Assert.IsTrue(resolver.TryResolve(new AreaConfig { AreaId = "test_area" }, new AreaSettings(), out ResolvedArea? resolved, out string? error), error);
+
+		Fixture t = Build(lights: resolved.Lights, seed: ha => ha.SetState(Light, "unavailable"));
+		Assert.AreEqual(1, t.Publisher.Snapshots[^1].LightsNotResponding);
+
+		Advance(t, TimeSpan.FromSeconds(30));
+		t.Ha.Trigger(Light, "on", new() { ["brightness"] = 255 }, PhysicalDevice());
+
+		Assert.AreEqual(AreaState.AutoVacant, t.Area.State, "power returning is not a person switching the lamp on");
+		Assert.AreEqual(0, t.Publisher.Snapshots[^1].LightsNotResponding);
+
+		t.Actuator.Clear();
+		t.Ha.Trigger(Motion, "on");
+
+		Assert.AreEqual(AreaState.AutoActive, t.Area.State);
+		Assert.IsTrue(t.Actuator.Applied.Any(applied => applied.EntityId == Light && applied.Command.On),
+			"the returned lamp is commanded on the next movement");
 	}
 
 	/// <summary>The guard must not swallow the thing it sits in front of.</summary>
