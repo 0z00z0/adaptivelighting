@@ -179,10 +179,14 @@ public sealed class AreaEntityResolver
 			return new AreaDiscovery([], [], []);
 
 		return new AreaDiscovery(
-			DiscoverLights(areaId),
-			DiscoverMotionSensors(areaId),
-			DiscoverLuxSensors(areaId));
+			WithoutLeftOut(areaId, DiscoverLights(areaId), null, GroupRules.Lights, IsLight),
+			WithoutLeftOut(areaId, DiscoverMotionSensors(areaId), null, GroupRules.Motion, IsBinarySensor),
+			WithoutLeftOut(areaId, DiscoverLuxSensors(areaId), null, GroupRules.Illuminance, IsIlluminance));
 	}
+
+	private static bool IsLight(string entityId) => entityId.HasDomain(LightDomain);
+
+	private static bool IsBinarySensor(string entityId) => entityId.HasDomain(BinarySensorDomain);
 
 	/// <summary>Why <paramref name="areaId"/> is not offered as a room, in the order <see cref="DiscoverArea"/> applies
 	/// its own gates, so the answer can never disagree with what discovery actually decided.</summary>
@@ -273,7 +277,7 @@ public sealed class AreaEntityResolver
 		Dictionary<string, List<string>> split = new(StringComparer.OrdinalIgnoreCase);
 		List<string> lights = area.Lights is { Count: > 0 } explicitLights
 			? [.. explicitLights]
-			: WithoutExcludedLights(name, areaId, DiscoverLights(areaId), area, split);
+			: WithoutLeftOut(areaId, DiscoverLights(areaId), area.ExcludeEntities, GroupRules.Lights, IsLight, split);
 
 		if (lights.Count == 0)
 		{
@@ -285,7 +289,7 @@ public sealed class AreaEntityResolver
 		// through the ordinary manual path: OverriddenOn, then off when that hold runs out.
 		List<string> motion = area.NoMotionSensors == true ? []
 			: area.MotionSensors is { Count: > 0 } explicitMotion ? [.. explicitMotion]
-			: WithoutExcluded(DiscoverMotionSensors(areaId), area);
+			: WithoutLeftOut(areaId, DiscoverMotionSensors(areaId), area.ExcludeEntities, GroupRules.Motion, IsBinarySensor);
 
 		// One sensor by construction, which is how a room opts out of an average it disagrees with.
 		List<string> lux = area.NoLuxSensor == true ? []
@@ -584,6 +588,7 @@ public sealed class AreaEntityResolver
 	// The selection is identical across the three domains; only the wording of the harm differs.
 	// OneEntityPerDevice says whether several entities of this kind on one device are the same thing.
 	private sealed record GroupRules(
+		string Domain,
 		string Noun,
 		string Members,
 		string DoubleCost,
@@ -591,6 +596,7 @@ public sealed class AreaEntityResolver
 		bool OneEntityPerDevice)
 	{
 		public static readonly GroupRules Lights = new(
+			LightDomain,
 			"light",
 			"bulbs",
 			"commanding both would command those bulbs twice",
@@ -601,6 +607,7 @@ public sealed class AreaEntityResolver
 		// multi-zone presence sensor exposes genuinely different detection zones on one. Collapsing those blinds
 		// the room wherever the dropped entity was watching, silently.
 		public static readonly GroupRules Motion = new(
+			BinarySensorDomain,
 			"motion",
 			"sensors",
 			"listening to both would fire this room's motion two or three times for every movement",
@@ -610,6 +617,7 @@ public sealed class AreaEntityResolver
 		// The device rule is on because the area averages its sensors, and one instrument exposed as two entities
 		// would carry double weight in that mean.
 		public static readonly GroupRules Illuminance = new(
+			SensorDomain,
 			"illuminance",
 			"sensors",
 			"counting both would weight one instrument twice in the area's average",
@@ -1053,7 +1061,8 @@ public sealed class AreaEntityResolver
 		if (areaId is null)
 			return [];
 
-		List<string> candidates = WithoutExcluded(DiscoverLuxSensors(areaId), area);
+		List<string> candidates = WithoutLeftOut(
+			areaId, DiscoverLuxSensors(areaId), area.ExcludeEntities, GroupRules.Illuminance, IsIlluminance);
 
 		if (candidates.Count > 1)
 			_logger.LogInformation(
@@ -1076,38 +1085,40 @@ public sealed class AreaEntityResolver
 		return [.. discovered.Where(id => !drop.Contains(id))];
 	}
 
-	// A group reaching a left-out lamp is replaced by the rest of it: sub-groups clear of the leave-out stay whole,
-	// other lamps go on their own. split records what each replaced group became, for the room's light groups.
-	private List<string> WithoutExcludedLights(
-		string name,
+	// A group reaching a left-out entity (ExcludeEntities, or the exclude label at any depth) becomes its clean
+	// sub-groups and loose members, which keeps a motion group's any-member and a mean group's weighting.
+	// split records what each replaced group became, for the room's light groups.
+	private List<string> WithoutLeftOut(
 		string? areaId,
 		List<string> discovered,
-		AreaConfig area,
-		Dictionary<string, List<string>> split)
+		IReadOnlyList<string>? leftOut,
+		GroupRules rules,
+		Func<string, bool> qualifies,
+		Dictionary<string, List<string>>? split = null)
 	{
-		if (area.ExcludeEntities is not { Count: > 0 } excluded)
+		if (areaId is null || discovered.Count == 0)
 			return discovered;
 
-		HashSet<string> drop = new(excluded.Select(id => id.Trim()), StringComparer.Ordinal);
+		HashSet<string> drop = new(
+			(leftOut ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()), StringComparer.Ordinal);
 		List<string> kept = [];
 
 		foreach (string entry in discovered)
 		{
 			List<string> parts = [];
-			Split(entry, drop, parts, new HashSet<string>(StringComparer.Ordinal), promoted: false);
+			Split(entry, drop, qualifies, parts, new HashSet<string>(StringComparer.Ordinal), promoted: false);
 
-			if (parts is not [{ } same] || !string.Equals(same, entry, StringComparison.Ordinal))
+			if (split is not null && (parts is not [{ } same] || !string.Equals(same, entry, StringComparison.Ordinal)))
 				split[entry] = parts;
 
 			kept.AddRange(parts.Where(part => !kept.Contains(part, StringComparer.Ordinal)));
 		}
 
-		// An unavailable group lists no members, so it cannot be split. A left-out lamp in the area already holds
-		// such a group back (WithoutDarkGroups); one reached only through a group needs this. The room keeps the
-		// entry if it is all there is.
-		HashSet<string> own = new(areaId is null ? [] : _registry.EntitiesInArea(areaId), StringComparer.Ordinal);
+		// An unavailable group lists no members and cannot be split; a left-out entity outside the area may be in it.
+		// The room keeps it if it is all there is. A labelled entity elsewhere is unknown here, so no hold-back.
+		HashSet<string> own = new(_registry.EntitiesInArea(areaId), StringComparer.Ordinal);
 
-		if (!drop.Any(id => id.HasDomain(LightDomain) && !own.Contains(id)))
+		if (!drop.Any(id => id.HasDomain(rules.Domain) && !own.Contains(id)))
 			return kept;
 
 		List<string> unreadable = [.. kept.Where(id => IsSilent(id) && !IsGroup(id) && !HasDevice(id))];
@@ -1116,31 +1127,56 @@ public sealed class AreaEntityResolver
 			return kept;
 
 		_logger.LogInformation(
-			"Area {Area}: {Held} is unavailable and lists no members, so it may hold a lamp the room leaves out. It is "
-			+ "not used until the room is next built.",
-			name, string.Join(", ", unreadable));
+			"Area '{Area}': {Held} is unavailable and lists no members, so it may hold one of the {Members} the room "
+			+ "leaves out. It is not used until the room is next built.",
+			areaId, string.Join(", ", unreadable), rules.Members);
 
 		return [.. kept.Except(unreadable, StringComparer.Ordinal)];
 	}
 
 	// seen guards a group that contains itself. A promoted member passes the same tests as one taken out of an
 	// overlapping group.
-	private void Split(string entity, HashSet<string> drop, List<string> parts, HashSet<string> seen, bool promoted)
+	private void Split(
+		string entity, HashSet<string> drop, Func<string, bool> qualifies, List<string> parts, HashSet<string> seen, bool promoted)
 	{
-		if (drop.Contains(entity) || !seen.Add(entity))
+		if (IsLeftOut(entity, drop) || !seen.Add(entity))
 			return;
 
-		if (promoted && (!entity.HasDomain(LightDomain) || IsExcluded(entity) || !HasState(entity)))
+		if (promoted && (!qualifies(entity) || !HasState(entity)))
 			return;
 
-		if (!LeavesOf(entity).Overlaps(drop))
+		if (!ReachesLeftOut(entity, drop))
 		{
 			parts.Add(entity);
 			return;
 		}
 
 		foreach (string member in _ha.AttrStringList(entity, GroupMembersAttribute))
-			Split(member, drop, parts, seen, promoted: true);
+			Split(member, drop, qualifies, parts, seen, promoted: true);
+	}
+
+	private bool IsLeftOut(string entityId, HashSet<string> drop) => drop.Contains(entityId) || IsExcluded(entityId);
+
+	// Sub-groups count as well as leaves: a labelled sub-group takes its whole membership out.
+	private bool ReachesLeftOut(string entityId, HashSet<string> drop)
+	{
+		HashSet<string> seen = new(StringComparer.Ordinal) { entityId };
+		Stack<string> pending = new();
+		pending.Push(entityId);
+
+		while (pending.Count > 0)
+		{
+			string current = pending.Pop();
+
+			if (IsLeftOut(current, drop))
+				return true;
+
+			foreach (string member in _ha.AttrStringList(current, GroupMembersAttribute))
+				if (seen.Add(member))
+					pending.Push(member);
+		}
+
+		return false;
 	}
 
 	private string? DeviceClassOf(string entityId) => _ha.AttrString(entityId, DeviceClassAttribute);
