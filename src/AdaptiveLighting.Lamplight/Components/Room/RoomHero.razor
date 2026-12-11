@@ -9,8 +9,7 @@
 <TickRegion Clock="@Model">
 	<div class="d2-hero">
 		<LampCard Name="@Model.PageName" LampStyle="@LampStyle" Big="@Big" BigSub="@BigSub">
-			@* No name and no ON/OFF word: the card's own big reading above already says what the lamps are doing,
-			   and the pressed button says which way the switch is set. *@
+			@* No name and no ON/OFF word: the pressed button says which way the switch is set. *@
 			<Pair Name="Lights"
 				  ShowStatus="false"
 				  Word="@(Model.IsLightOn ? "ON" : "OFF")"
@@ -89,9 +88,10 @@
 
 	private string? LampStyle => LampPaint.Style(Model.Lamp.IsLit, Model.Lamp.BrightnessPct, Model.Lamp.Kelvin);
 
-	// The same reading RoomTiles already draws on the dashboard: brightness where there is one, "lit" or "off"
-	// otherwise, and the warmth beside it.
-	private string Big => !Model.Lamp.IsLit ? "off" : Model.Lamp.BrightnessPct is { } pct ? $"{pct} %" : "lit";
+	// No word for off or lit: the switch below says which. The zero-width space keeps the title row's height.
+	private string Big => Model.Lamp.BrightnessPct is { } pct ? $"{pct} %" : ZeroWidthSpace;
+
+	private static readonly string ZeroWidthSpace = char.ConvertFromUtf32(0x200B);
 
 	private string BigSub => Model.Lamp.Kelvin is { } kelvin ? $"{kelvin} K" : "";
 
