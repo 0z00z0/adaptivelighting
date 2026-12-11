@@ -8,17 +8,14 @@ public sealed record ModeLine(string Name, ModeKind Kind, IReadOnlyList<Sentence
 /// <summary>The house's own behaviour written as prose: its modes, its schedule blending, its idea of an empty house.</summary>
 public static class HouseSentences
 {
-	private const string ModePrefix = "mode";
-
 	public static IReadOnlyList<TokenChoice> AwayDebounceChoices { get; } =
 		TokenChoices.DurationsInMinutes(1, 5, 10, 15, 30);
 
-	public static IReadOnlyList<TokenChoice> AutoAwayChoices { get; } =
-		TokenChoices.DurationsInMinutes(60, 120, 240, 360, 720);
+	/// <summary>The quiet times offered for switching to a mode after no movement, in minutes.</summary>
+	public static IReadOnlyList<int> NoMovementPresets { get; } = [60, 120, 240, 360, 720];
 
-	/// <summary>How long an arrival is ignored before it can end a mode.</summary>
-	public static IReadOnlyList<TokenChoice> GraceChoices { get; } =
-		TokenChoices.DurationsInMinutes(0, 5, 15, 30);
+	/// <summary>How long after a mode starts movement is ignored, in minutes.</summary>
+	public static IReadOnlyList<int> ResetDelayPresets { get; } = [0, 5, 15, 30, 60];
 
 	/// <summary>How lights cross a period boundary, as one value instead of a switch beside a number.</summary>
 	public static Sentence Blend(GlobalConfig global)
@@ -68,6 +65,7 @@ public static class HouseSentences
 	}
 
 	/// <summary>One sentence per house-mode option: what it does, what turns it on, and what ends it.</summary>
+	// Read-only: each option's own fold is the one place its times are edited.
 	public static IReadOnlyList<ModeLine> Modes(HouseModeConfig? houseMode, IReadOnlyList<TimePeriodConfig> periods)
 	{
 		ArgumentNullException.ThrowIfNull(periods);
@@ -77,132 +75,104 @@ public static class HouseSentences
 
 		List<ModeLine> lines = new(houseMode.Options.Count);
 
-		for (int index = 0; index < houseMode.Options.Count; index++)
-		{
-			HouseModeOptionConfig option = houseMode.Options[index];
-
-			lines.Add(new ModeLine(Name(option), option.Kind, [Mode(option, index, periods, ReferenceEquals(option, houseMode.NormalOption))]));
-		}
+		foreach (HouseModeOptionConfig option in houseMode.Options)
+			lines.Add(new ModeLine(Name(option), option.Kind, [Mode(option, houseMode, periods)]));
 
 		return lines;
 	}
 
-	/// <summary>The token key one mode option's setting is carried under.</summary>
-	public static string ModeKey(int index, string property) =>
-		$"{ModePrefix}:{index.ToString(CultureInfo.InvariantCulture)}:{property}";
-
-	/// <summary>Reads a mode token key back into the option it names and the setting it changes.</summary>
-	public static bool TryReadModeKey(string? key, out int index, out string property)
-	{
-		// Both halves of the encoding stay here; a page that split the key itself would be a second copy.
-		index = -1;
-		property = string.Empty;
-
-		if (key is null)
-			return false;
-
-		string[] parts = key.Split(':');
-
-		if (parts.Length != 3 || !string.Equals(parts[0], ModePrefix, StringComparison.Ordinal))
-			return false;
-
-		if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
-			return false;
-
-		property = parts[2];
-
-		return property.Length > 0;
-	}
-
 	// Kind defaults to Normal, so a list can hold several; only the first is the reset target NormalOption returns.
-	private static Sentence Mode(HouseModeOptionConfig option, int index, IReadOnlyList<TimePeriodConfig> periods, bool isResetTarget)
+	private static Sentence Mode(HouseModeOptionConfig option, HouseModeConfig houseMode, IReadOnlyList<TimePeriodConfig> periods)
 	{
 		SentenceBuilder builder = SentenceBuilder.Start();
 
-		switch (option.Kind)
+		if (option.Kind == ModeKind.Normal)
 		{
-			case ModeKind.Normal:
-				return builder
-					.Text(isResetTarget
-						? "is everyday lighting; other modes end here."
-						: "is everyday lighting; modes end at the first Normal above.")
-					.Build();
-
-			case ModeKind.Sleep:
-				builder.Text(HouseModeConfig.SleepClampPeriodFor(option, periods) is { Name: { Length: > 0 } clamp }
-					? $"holds night-gentle rooms to {clamp} levels"
-					: "holds night-gentle rooms — no period named, nothing held");
-				break;
-
-			case ModeKind.Away:
-				Arms(builder, option, index);
-				builder.Text(option.Scene is { Length: > 0 } scene
-					? $"runs the {scene} scene and pauses automatic lighting"
-					: "sweeps the lights off and pauses automatic lighting");
-				break;
-
-			default:
-				builder.Text(option.Scene is { Length: > 0 } guestScene
-					? $"runs the {guestScene} scene and holds every room"
-					: "holds every room, so nothing changes by itself");
-				break;
+			return builder
+				.Text(ReferenceEquals(option, houseMode.NormalOption)
+					? "is everyday lighting; other modes end here."
+					: "is everyday lighting; modes end at the first Normal above.")
+				.Build();
 		}
 
-		Ends(builder, option, index, periods);
-		builder.Text(".");
+		// The engine's own switches stand down while Home Assistant owns the mode.
+		bool engineDecides = !houseMode.HomeAssistantDecides;
+
+		if (engineDecides && HouseModeSettings.NoMovementMinutesOf(option) is { } quiet)
+			builder.Text($"starts after {TokenFormat.DurationFromMinutes(quiet)} without movement, then ");
+
+		builder.Text(option.Kind switch
+		{
+			ModeKind.Sleep => HouseModeConfig.SleepClampPeriodFor(option, periods) is { Name: { Length: > 0 } clamp }
+				? $"holds night-gentle rooms to {clamp} levels"
+				: "holds night-gentle rooms — no period named, nothing held",
+			ModeKind.Away => option.Scene is { Length: > 0 } scene
+				? $"runs the {scene} scene and pauses automatic lighting"
+				: "sweeps the lights off and pauses automatic lighting",
+			_ => option.Scene is { Length: > 0 } guestScene
+				? $"runs the {guestScene} scene and holds every room"
+				: "holds every room, so nothing changes by itself"
+		});
+
+		builder.Text(". ").Text(Ends(option, houseMode, periods));
 
 		return builder.Build();
 	}
 
-	/// <summary>The clause about a mode that turns itself on. Not built at all when nothing arms it.</summary>
-	private static void Arms(SentenceBuilder builder, HouseModeOptionConfig option, int index) =>
-		builder.When(option.ActivateAfterNoMotionMinutes is > 0, clause => clause
-			.Text("switches on by itself after the house has been still ")
-			.Duration(
-				ModeKey(index, nameof(HouseModeOptionConfig.ActivateAfterNoMotionMinutes)),
-				"Switch to this mode after no motion for",
-				option.ActivateAfterNoMotionMinutes!.Value * 60,
-				AutoAwayChoices)
-			.Text(", then "));
-
-	/// <summary>The clauses about what ends a mode, joined as English joins them.</summary>
-	private static void Ends(SentenceBuilder builder, HouseModeOptionConfig option, int index, IReadOnlyList<TimePeriodConfig> periods)
+	/// <summary>What ends a mode, as short sentences. Only what the engine will actually do is named.</summary>
+	public static string Ends(HouseModeOptionConfig option, HouseModeConfig houseMode, IReadOnlyList<TimePeriodConfig> periods)
 	{
-		if (option.Kind == ModeKind.Normal)
-			return;
+		ArgumentNullException.ThrowIfNull(option);
+		ArgumentNullException.ThrowIfNull(houseMode);
+		ArgumentNullException.ThrowIfNull(periods);
 
-		bool presence = option.ResetOnPresence;
-		List<string> others = [];
+		bool engineDecides = !houseMode.HomeAssistantDecides;
 
-		if (option.ResetOnPeriodStartId is { Length: > 0 } resetPeriod)
-			others.Add($"when the {NameOf(periods, resetPeriod)} period starts");
+		// A reset writes the Normal option, so with none, or with Home Assistant owning the dropdown, it does nothing.
+		bool resets = engineDecides && houseMode.NormalOption is not null;
+		List<string> periodNames = [];
 
-		if (!presence && others.Count == 0)
+		if (resets && HouseModeSettings.ResetPeriodOf(option) is { } resetPeriod)
+			periodNames.Add(NameOf(periods, resetPeriod));
+
+		// A period that switches the house to another mode ends this one too.
+		if (engineDecides)
 		{
-			builder.Text(" until you switch the house back yourself");
-			return;
+			foreach (TimePeriodConfig period in periods)
+			{
+				if (period.SetsModeId is { Length: > 0 } sets
+					&& houseMode.OptionValueFor(sets) is { Length: > 0 } target
+					&& !target.SameName(option.Value)
+					&& NameOf(periods, period.Key) is { } name
+					&& !periodNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+				{
+					periodNames.Add(name);
+				}
+			}
 		}
 
-		builder.Text(". It ends ");
+		bool movement = resets && HouseModeSettings.ResetsOnMovement(option);
 
-		if (presence)
-		{
-			builder.Text("when someone comes home — ignoring the first ")
-				.Duration(
-					ModeKey(index, nameof(HouseModeOptionConfig.ResetPresenceGraceMinutes)),
-					"Ignore arrivals for",
-					Math.Max(0, option.ResetPresenceGraceMinutes) * 60,
-					GraceChoices)
-				.Text(" so your own leaving does not cancel it");
+		if (periodNames.Count == 0 && !movement)
+			return "Stays until the house mode is changed.";
 
-			foreach (string other in others)
-				builder.Text($", or {other}");
+		List<string> clauses = [];
 
-			return;
-		}
+		if (periodNames.Count > 0)
+			clauses.Add($"when the {JoinOr(periodNames)} period starts");
 
-		builder.Text(AreaSentences.JoinClauses(others));
+		if (movement)
+			clauses.Add("on movement");
+
+		string ends = $"Ends {string.Join(", or ", clauses)}.";
+
+		return movement && option.ResetPresenceGraceMinutes > 0
+			? $"{ends} Not in the first {TokenFormat.DurationFromMinutes(option.ResetPresenceGraceMinutes)}."
+			: ends;
 	}
+
+	private static string JoinOr(IReadOnlyList<string> names) =>
+		names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} or {names[^1]}";
 
 	private static string Name(HouseModeOptionConfig option) =>
 		option.Value is { Length: > 0 } value ? value : "This option";

@@ -289,7 +289,8 @@ midsummer and midwinter, and a period that cannot be placed is skipped.
 option with what it means: Normal, Sleep, Away or Guest. An Away or Guest option can run a scene. A
 non-Normal option can switch itself on when the house has had no movement for a set time, and can
 reset to Normal on movement, at a time, or when a period starts. The mode you are in is marked
-*active now*.
+*active now*, and the line under *Set by* says what set it and since when. A yellow (i) there means
+nothing will end that mode by itself.
 
 **House** — the settings there is exactly one of.
 

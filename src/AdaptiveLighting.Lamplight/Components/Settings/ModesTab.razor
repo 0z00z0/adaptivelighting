@@ -27,6 +27,7 @@
 						   IsReady="@Model.HomeAssistantIsAnswering"
 						   LiveOptions="@Model.LiveSelectOptions">
 		<Body Context="state">
+			<HouseModeStatusLine Status="@Model.ModeStatus" />
 			@if (Model.HelperDiff.Differs)
 			{
 				<p class="hint info-line">
@@ -75,7 +76,7 @@
 
 			<div class="rows one">
 				<Row Label="@mode.Name" Value="@(Model.IsActiveMode(mode) ? "active now" : "")" IsWide="true">
-					<ChildContent><SentenceView Sentences="@mode.Sentences" Edited="@Model.OnModeEdited" Note="@HousePageModel.TokenNote" ShowLegend="false" /></ChildContent>
+					<ChildContent><SentenceView Sentences="@mode.Sentences" Editable="false" ShowLegend="false" /></ChildContent>
 				</Row>
 			</div>
 		}
