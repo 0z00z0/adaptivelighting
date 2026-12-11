@@ -25,8 +25,13 @@ public sealed class LightGroupTests
 
 	private static readonly ResolvedLightGroup ReadingGroup = new("group_001", "Reading", [Reading], [ReadingMotion], []);
 
-	private static AreaFixture Build(Action<AreaSettings>? tweak = null, bool grouped = true, IReadOnlyList<string>? leadIn = null) =>
-		new AreaTestBuilder()
+	private static AreaFixture Build(
+		Action<AreaSettings>? tweak = null,
+		bool grouped = true,
+		IReadOnlyList<string>? leadIn = null,
+		IReadOnlyList<LightLevelOverride>? lampLevels = null)
+	{
+		AreaTestBuilder builder = new AreaTestBuilder()
 			.Seed(ha =>
 			{
 				ha.SetState(Reading, "off");
@@ -37,8 +42,10 @@ public sealed class LightGroupTests
 			.Lights([Light, Reading])
 			// Discovery finds every sensor in the area, the group's own included.
 			.MotionSensors(grouped ? [Motion, ReadingMotion] : [Motion])
-			.Shape(area => area with { Groups = grouped ? [ReadingGroup] : [], LeadInSensors = leadIn ?? [] })
-			.Build();
+			.Shape(area => area with { Groups = grouped ? [ReadingGroup] : [], LeadInSensors = leadIn ?? [] });
+
+		return (lampLevels is null ? builder : builder.LightLevels(lampLevels)).Build();
+	}
 
 	private static void Advance(AreaFixture t, TimeSpan by) => t.Scheduler.AdvanceBy(by.Ticks);
 
@@ -62,6 +69,45 @@ public sealed class LightGroupTests
 		CollectionAssert.AreEqual(new[] { Reading }, Commanded(t));
 		Assert.AreEqual(AreaState.AutoVacant, t.Area.State, "the rest of the room stays dark");
 		Assert.IsTrue(Group(t) is { Id: "group_001", State: AreaState.AutoActive, IsLit: true });
+	}
+
+	[TestMethod]
+	public void A_Group_Reports_What_Each_Of_Its_Lamps_Was_Told()
+	{
+		AreaFixture t = Build();
+
+		Assert.AreEqual(0, t.Publisher.Snapshots.Count(report => report.Groups?[0].Lamps?[0].BrightnessPct is not null));
+
+		Pulse(t, ReadingMotion);
+
+		LightStanding lamp = Group(t).Lamps!.Single();
+		Assert.AreEqual(Reading, lamp.EntityId);
+		Assert.AreEqual(70d, lamp.BrightnessPct);
+		Assert.AreEqual(true, t.Publisher.Snapshots[^1].DarknessMeasured);
+	}
+
+	[TestMethod]
+	public void A_Group_Lamp_On_Levels_Of_Its_Own_Is_Reported_At_Them()
+	{
+		AreaFixture t = Build(lampLevels:
+			[new LightLevelOverride { EntityId = Reading, Levels = [new RoomLevelOverride { PeriodId = "evening", BrightnessPct = 40 }] }]);
+
+		Pulse(t, ReadingMotion);
+
+		Assert.AreEqual(40d, Group(t).Lamps!.Single().BrightnessPct);
+	}
+
+	// What the "Light off" beside a partially-on switch presses.
+	[TestMethod]
+	public void Switching_The_Room_Off_Takes_A_Group_That_Is_Lit_Alone()
+	{
+		AreaFixture t = Build();
+		Pulse(t, ReadingMotion);
+
+		Assert.IsNull(t.Area.LightOff());
+
+		Assert.IsFalse(Group(t).IsLit);
+		Assert.IsNull(Group(t).Lamps!.Single().BrightnessPct);
 	}
 
 	[TestMethod]

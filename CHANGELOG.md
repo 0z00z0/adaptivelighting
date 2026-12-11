@@ -20,6 +20,7 @@ against each other.
 - In Lamplight the card at the top of the room page shows the lamps' percentage only, without the word "off" or "lit" beside the room name.
 - Lamplight's settings page lists the rooms on a Rooms tab of their own, ahead of House.
 - In a room lit only by a light group the room page's light switch shows its on side, reading "Partially on", in both designs; pressing it lights the whole room.
+- The room page lists each light group with its lamps, shows "Dark enough?" only when a lux reading or the sun's height decides it, and shows the status lines, under the light switch in Lamplight, only while something is happening; the room event carries `darkness_measured` and each group's `lamps`; in the Web design a "Partially on" room gains a "Light off" button beside the switch.
 
 ## [2026.10.8] - 2026-11-09
 

@@ -4,7 +4,26 @@ using AdaptiveLighting.Engine;
 namespace AdaptiveLighting.Abstractions;
 
 /// <summary>One light group inside a room, as its own lamps stand.</summary>
-public sealed record LightGroupSnapshot(string Id, string Name, AreaState State, bool IsLit, DateTimeOffset? NextChangeAt);
+public sealed record LightGroupSnapshot(
+	string Id,
+	string Name,
+	AreaState State,
+	bool IsLit,
+	DateTimeOffset? NextChangeAt,
+	IReadOnlyList<LightStanding>? Lamps = null)
+{
+	// A record compares a list by reference, which would make every report news.
+	public bool Equals(LightGroupSnapshot? other) =>
+		other is not null &&
+		Id == other.Id &&
+		Name == other.Name &&
+		State == other.State &&
+		IsLit == other.IsLit &&
+		NextChangeAt == other.NextChangeAt &&
+		(Lamps ?? []).SequenceEqual(other.Lamps ?? []);
+
+	public override int GetHashCode() => HashCode.Combine(Id, Name, State, IsLit, NextChangeAt, Lamps?.Count ?? 0);
+}
 
 /// <summary>Everything worth knowing about an area at one instant.</summary>
 /// <remarks>
@@ -57,7 +76,8 @@ public sealed record AreaSnapshot(
 	string? RoomId = null,
 	string? TestingPeriodName = null,
 	bool AfterSave = false,
-	IReadOnlyList<LightGroupSnapshot>? Groups = null)
+	IReadOnlyList<LightGroupSnapshot>? Groups = null,
+	bool? DarknessMeasured = null)
 {
 	/// <summary>What the room is known by: the key the document gives it, else the area id. An event from a build without <c>room_id</c> carries no <c>RoomId</c>.</summary>
 	[System.Text.Json.Serialization.JsonIgnore]
@@ -85,6 +105,7 @@ public sealed record AreaSnapshot(
 		string.Equals(HouseModeValue, other.HouseModeValue, StringComparison.Ordinal) &&
 		KillSwitchActive == other.KillSwitchActive &&
 		IsDark == other.IsDark &&
+		DarknessMeasured == other.DarknessMeasured &&
 		string.Equals(PeriodName, other.PeriodName, StringComparison.Ordinal) &&
 		Nullable.Equals(BrightnessPct, other.BrightnessPct) &&
 		ColorTempKelvin == other.ColorTempKelvin &&
@@ -104,6 +125,15 @@ public sealed record AreaSnapshot(
 		SameBatteries(LowBatteries, other.LowBatteries) &&
 		(Groups ?? []).SequenceEqual(other.Groups ?? []) &&
 		Forced == other.Forced;
+
+	/// <summary>Whether this report differs from <paramref name="previous"/> only in readings the room page lists, which the log has no row for.</summary>
+	public bool ChangesOnlyPageReadings(AreaSnapshot? previous) =>
+		previous is not null &&
+		!HasSameMeaningAs(previous) &&
+		WithoutPageReadings().HasSameMeaningAs(previous.WithoutPageReadings());
+
+	private AreaSnapshot WithoutPageReadings() =>
+		this with { DarknessMeasured = null, Groups = Groups?.Select(group => group with { Lamps = null }).ToArray() };
 
 	// LightsMoved is left out: it says what this publish was about, like Reason. A light moving on its own is still
 	// news through LightLevels, or the tick that retunes one lamp would be suppressed as a repeat.

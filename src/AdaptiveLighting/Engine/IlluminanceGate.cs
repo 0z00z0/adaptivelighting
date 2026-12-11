@@ -88,6 +88,13 @@ public sealed class IlluminanceGate
 		_ => "unknown darkness source"
 	};
 
+	/// <summary>Whether the last verdict rests on a lux reading or the sun's height, not on a default.</summary>
+	public bool WasMeasured => _settings.Darkness switch
+	{
+		DarknessSource.Sun => _lastElevation is not null,
+		DarknessSource.Lux or DarknessSource.Either => _lastLux is not null,
+		_ => false
+	};
 
 	private bool HasNoLuxSensor => _reader.EntityIds.Count == 0;
 

@@ -931,9 +931,14 @@ lamp holds that group only, and each set counts down, dims and goes off on its o
 - **A room scene is not declared to a group.** A scene naming a group lamp reads to that group as a change by
   somebody else, so the group holds the lamp and lets it go off when the hold ends.
 - **The room publishes one report.** A group's report updates the room's `Groups` and is published under the room's
-  guard, so it goes out when a group's state, lit flag or deadline moves. The room's last movement, last change,
-  lamp count, lamps not answering and low batteries include every group's. The event carries `lit_groups`, the ids
-  of the lit groups, and `groups`, with id, name, state and lit flag.
+  guard, so it goes out when a group's state, lit flag, deadline or lamp level moves. The room's last movement, last
+  change, lamp count, lamps not answering and low batteries include every group's. The event carries `lit_groups`,
+  the ids of the lit groups, and `groups`, with id, name, state, lit flag and `lamps`, each at its own level or the
+  group's.
+- **A report that differs only in group lamp levels or `darkness_measured` reaches the page, not the log.** A row
+  for it would read as the room being retuned.
+- **`darkness_measured` is true only for a lux reading or a sun height.** No sensor, none reporting, no sun
+  elevation and `Always` are defaults, and the room page then drops its darkness row.
 - **A save hands each group's hold, countdown and test to the group with the same id.** A renamed group keeps its
   hold; a deleted one hands on nothing.
 - **Ids are `group_001` onwards**, one counter for the house (`IdCounters.Groups`), issued at save and at load.

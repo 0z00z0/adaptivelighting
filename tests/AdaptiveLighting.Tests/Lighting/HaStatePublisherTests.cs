@@ -423,4 +423,25 @@ public sealed class HaStatePublisherTests
 		Assert.AreEqual(new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null), rebuilt.Groups[0]);
 		Assert.AreEqual(new LightGroupSnapshot("group_002", "Door", AreaState.AutoVacant, false, null), rebuilt.Groups[1]);
 	}
+
+	[TestMethod]
+	public void The_Facts_Lists_Readings_Survive_The_Round_Trip()
+	{
+		FakeHaContext ha = new();
+		HaStatePublisher publisher = new(ha, NullLogger.Instance);
+		LightGroupSnapshot group = new("group_001", "Reading", AreaState.AutoActive, true, null,
+			[new LightStanding("light.a", 40, 2700), new LightStanding("light.b", null, null)]);
+
+		publisher.Publish(new AreaSnapshot(
+			"Living room", AreaState.AutoVacant, TransitionReason.Motion, ModeKind.Normal,
+			KillSwitchActive: false, IsDark: true, PeriodName: null, BrightnessPct: null, ColorTempKelvin: null,
+			Timestamp: DateTimeOffset.UnixEpoch, LastCommandAt: null, LastMotionAt: null, NextChangeAt: null,
+			NextChangeFrom: null, Groups: [group], DarknessMeasured: true));
+
+		string json = JsonSerializer.Serialize(ha.SentEvents.Single().Data);
+		AreaSnapshot rebuilt = JsonSerializer.Deserialize<AreaSnapshotEvent>(json)!.ToSnapshot()!;
+
+		Assert.AreEqual(true, rebuilt.DarknessMeasured);
+		Assert.AreEqual(group, rebuilt.Groups!.Single());
+	}
 }

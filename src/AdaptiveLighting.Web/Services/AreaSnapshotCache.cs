@@ -128,11 +128,13 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 
 		// Keyed on the room key, the stable half: a room renamed while a page is open replaces itself
 		// instead of arriving as a second entry.
+		AreaSnapshot? previous = _snapshots.GetValueOrDefault(KeyOf(snapshot));
 		_snapshots[KeyOf(snapshot)] = snapshot;
 
 		// Filed before the push: the activity page re-reads the history on this notification, so it must not be
 		// told there is news and then find the history without it.
-		_activity.Record(snapshot);
+		if (!snapshot.ChangesOnlyPageReadings(previous))
+			_activity.Record(snapshot);
 
 		_changes.OnNext(snapshot);
 	}

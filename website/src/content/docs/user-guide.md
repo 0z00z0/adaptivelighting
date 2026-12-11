@@ -142,13 +142,15 @@ sentences with their values as tappable tokens, and the facts panel]
 
 The page has:
 
-- **The header** — the room's name, what it is doing now, how long it has been doing it, and the
-  room's own on/off switch.
-- **Right now — what the engine saw** — *Dark enough?* first, answered yes or no with the actual
-  reading underneath. When something is stopping movement from lighting the room, an *If someone
-  walks in* row follows and says what. Then the lights and their levels, the last movement, the last
-  change, and the time of day the room is following. If the master switch is off, that gets a row
-  above everything else.
+- **The header** — the room's name and the room's own on/off switch. What the room is doing, since
+  when and what happens next appear only while something is happening: a countdown, a hold, a
+  scene, a test, or something stopping movement from lighting it.
+- **Right now — what the engine saw** — *Dark enough?* first, when a lux reading or the sun's height
+  decides it, answered yes or no with that reading underneath. When something is stopping movement
+  from lighting the room, an *If someone walks in* row follows and says what. Then the lights and
+  their levels, one row for each light group with its lamps, the last movement, the last change, and
+  the time of day the room is following. If the master switch is off, that gets a row above
+  everything else.
 - **Brightness & warmth** — a table of what this room runs in each period, one row per period, with
   the one in force now marked *now*. Both are sliders with fixed steps. The leftmost step is not a
   number: it means the room states nothing and follows the schedule, and it is drawn as a hatched
