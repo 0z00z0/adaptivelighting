@@ -727,24 +727,40 @@ public sealed class ConfigValidatorTests
 		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["light.real"], KnownAreaIds = ["stue"] });
 
 		Assert.IsTrue(result.IsValid);
-		Assert.AreEqual(1, result.AreaErrors.Count);
+		Assert.AreEqual(1, result.AreaErrors.Count, "a missing lamp still costs the room");
+		StringAssert.Contains(result.AreaErrors[0].Message, "Lights", "and the message names the field it is in");
+		StringAssert.Contains(result.AreaErrors[0].Message, "light.ghost");
 	}
 
 	[TestMethod]
-	public void An_Unknown_Blocking_Or_Holding_Entity_Costs_The_Area_The_Same_Way()
+	[DataRow(false)]
+	[DataRow(true)]
+	public void An_Unknown_Blocking_Or_Holding_Entity_Warns_And_The_Room_Runs(bool inverted)
 	{
 		AdaptiveLightingConfig config = Minimal();
 		config.Areas =
 		[
-			new() { Name = "Z", AreaId = "stue", IgnoreWhenOn = ["input_boolean.ghost"] },
-			new() { Name = "Y", AreaId = "kjokken", KeepLitWhenOn = ["input_boolean.ghost"] }
+			new() { Name = "Living room", AreaId = "living_room", IgnoreWhenOn = ["binary_sensor.ghost"], IgnoreWhenOnInverted = inverted },
+			new() { Name = "Kitchen", AreaId = "kitchen", KeepLitWhenOn = ["media_player.ghost"], KeepLitWhenOnInverted = inverted }
 		];
 
-		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["input_boolean.real"], KnownAreaIds = ["stue", "kjokken"] });
+		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["input_boolean.real"], KnownAreaIds = ["living_room", "kitchen"] });
 
 		Assert.IsTrue(result.IsValid, "neither list can take the house down");
-		Assert.AreEqual(2, result.AreaErrors.Count, "the room that holds its lights on is checked like the one that blocks them");
-		Assert.AreEqual(result.AreaErrors[0].Message, result.AreaErrors[1].Message, "and says the same thing about the same id");
+		Assert.AreEqual(0, result.AreaErrors.Count, "an entity that comes and goes must not cost the room");
+		Assert.AreEqual(2, result.AreaWarnings.Count);
+
+		AreaWarning blocker = result.AreaWarnings.Single(warning => warning.AreaId == "living_room");
+		Assert.AreEqual("Living room", blocker.AreaName, "the room by its display name");
+		StringAssert.Contains(blocker.Message, "Don't switch on while", "the field by its label on the room page");
+		StringAssert.Contains(blocker.Message, "binary_sensor.ghost");
+		StringAssert.Contains(blocker.Message, "Remove");
+
+		AreaWarning holder = result.AreaWarnings.Single(warning => warning.AreaId == "kitchen");
+		Assert.AreEqual("Kitchen", holder.AreaName);
+		StringAssert.Contains(holder.Message, "Don't switch off while");
+		StringAssert.Contains(holder.Message, "media_player.ghost");
+		StringAssert.Contains(holder.Message, "Remove");
 	}
 
 	[TestMethod]

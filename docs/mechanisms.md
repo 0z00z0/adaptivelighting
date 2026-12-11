@@ -285,6 +285,18 @@ Validation does not write into the document: the built-in kill switch is known o
 reaches the validator through the context, the engine through a constructor argument, and the pages through
 the host. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not on the model.
 
+### A missing holder or blocker warns, and the room runs
+
+- An id Home Assistant does not know in *Don't switch on while* (`IgnoreWhenOn`) or *Don't switch off while*
+  (`KeepLitWhenOn`) is an area warning, not an area error. A media player that comes and goes is the usual case.
+- At run time an absent, `unavailable` or `unknown` entity is neither on nor off, so it neither holds nor blocks
+  under either polarity: `IsOff` is not `!IsOn`.
+- Both lists are read on every evaluation, so an entity that appears later takes effect without a restart.
+- Every message names the field by its label on the room page; the settings notice links to the room.
+- An area error is words only. The host logs it and the pages show it; whether a room runs is
+  `AreaEntityResolver.TryResolve`'s answer. Measured 2026-12-11: a room whose only lamp is an unknown id is
+  reported as skipped and still resolves.
+
 ### A retired key parses but no longer behaves
 
 Both binders ignore an unknown key, so removing a feature leaves every existing document loading cleanly and

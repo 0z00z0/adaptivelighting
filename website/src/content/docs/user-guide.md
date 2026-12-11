@@ -370,7 +370,12 @@ the label. Either label the lights in Home Assistant, or clear the field, which 
 managing every light found.
 
 **Some rooms are listed as skipped.** A room that cannot be resolved is skipped and the rest keep
-running. The message names the real Home Assistant ids.
+running. The message names the field on the room page and the real Home Assistant ids, and links
+to the room.
+
+**A room is listed as worth knowing.** An entity Home Assistant does not know in *Don't switch on
+while* or *Don't switch off while* only warns. The room runs; the entity neither blocks nor holds
+until it appears. Remove it from that list on the room page, or fix the id.
 
 **My own Home Assistant automation stopped firing.** From 2.0 the published event is
 `adaptive_lighting_area` with an `area` field, not `laget_lighting_zone` with a `zone` field.

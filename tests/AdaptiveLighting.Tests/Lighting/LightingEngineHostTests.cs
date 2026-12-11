@@ -452,6 +452,40 @@ public sealed class LightingEngineHostTests
 		Assert.IsTrue(File.Exists(_path));
 	}
 
+	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	public void A_Room_Whose_Holder_Or_Blocker_Home_Assistant_Does_Not_Know_Runs_And_Is_Not_Called_Skipped(bool inverted)
+	{
+		FakeHaContext ha = new();
+		ha.SetState("light.lounge", "off");
+		LightingEngineHost host = BuildHost();
+		host.Attach(ha, new FakeHaRegistry(), Clocked());
+
+		AdaptiveLightingConfig config = Roomless();
+		config.Areas =
+		[
+			new AreaConfig
+			{
+				Name = "Lounge",
+				Id = "room_001",
+				Lights = ["light.lounge"],
+				KeepLitWhenOn = ["media_player.ghost"],
+				KeepLitWhenOnInverted = inverted,
+				IgnoreWhenOn = ["binary_sensor.ghost"],
+				IgnoreWhenOnInverted = inverted
+			}
+		];
+
+		SaveResult result = host.Save(config);
+
+		Assert.AreEqual(1, host.RunningAreaCount, "the room runs");
+		Assert.AreEqual(0, result.Validation.AreaErrors.Count, "so it must not be reported as skipped");
+		Assert.AreEqual(2, result.Validation.AreaWarnings.Count, "but each missing entity is worth knowing");
+
+		host.Dispose();
+	}
+
 	/// <summary>Re-pointing a room at an area another room already uses.</summary>
 	// Room.razor navigates to the new area only on SaveResult.Written; downgrading this refusal to a warning makes
 	// that guard dead code.
