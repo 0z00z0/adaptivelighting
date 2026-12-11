@@ -12,7 +12,7 @@ re-derived by reading the code is here.
 The heating project copies code from here, so that code lives in one of three neutral namespaces and keeps the same
 names in both repositories:
 
-- `Adaptive.Settings`, 26 files: the configuration document and its root `AdaptiveLightingConfig`, the period,
+- `Adaptive.Settings`, 28 files: the configuration document and its root `AdaptiveLightingConfig`, the period,
   house-mode and period-select types, validation and normalising, the document's path and store, the engine host
   that saves it, and the web write path.
 - `Adaptive.Engine`, 47 files: periods, house mode and house state, the clock, area discovery and naming, the
@@ -908,6 +908,33 @@ and the target follows CommandFanOut.SoftStartGap later with the room's fade; a 
 is one command. The second step is dropped by any newer command to that lamp, a scene, or a hand at the switch in
 the room, and is not gated on the lamp's state, because the first step's echo can arrive after the gap. Scenes
 are not floored: their levels are the scene's own.
+
+### A light group is a room inside the room
+
+`AreaConfig.Groups` names lamps lit by sensors of their own, such as a reading lamp that movement at the door must
+not light. Each group runs as its own `AreaController`, built inside the room's controller on the room's settings,
+periods, per-lamp levels, minimums and blockers, with the group's lamps and sensors. The room keeps the lamps and
+sensors no group claims. One state machine, one detector and one fan-out per set of lamps, so a hand at a group
+lamp holds that group only, and each set counts down, dims and goes off on its own.
+
+- **The room and its groups share one lock.** The room's calculator is not thread-safe, and every group reads it.
+- **A group takes no lead-in, no room scene and no welcome home.** Those light the room's own lamps only. The away
+  sweep, house scenes, the master switch, sleep and every auto-on gate reach a group as they reach the room.
+- **Light now, Light off, Test and End test on the room reach every group.** Test on one lamp goes to whichever
+  controller commands it.
+- **A bulb has one owner.** Validation refuses a bulb in two groups, following Home Assistant light groups through
+  `ValidationContext.LeavesOf`. The resolver also refuses a room where a group lamp is reached only through a light
+  group left with the room, or where such a light group reaches a grouped bulb: either way the room's movement would
+  light a group lamp. A group lamp no longer in the room is an orphan: kept in the document, commanded by nobody.
+- **A room scene is not declared to a group.** A scene naming a group lamp reads to that group as a change by
+  somebody else, so the group holds the lamp and lets it go off when the hold ends.
+- **The room publishes one report.** A group's report updates the room's `Groups` and is published under the room's
+  guard, so it goes out when a group's state, lit flag or deadline moves. The room's last movement, last change,
+  lamp count, lamps not answering and low batteries include every group's. The event carries `lit_groups`, the ids
+  of the lit groups, and `groups`, with id, name, state and lit flag.
+- **A save hands each group's hold, countdown and test to the group with the same id.** A renamed group keeps its
+  hold; a deleted one hands on nothing.
+- **Ids are `group_001` onwards**, one counter for the house (`IdCounters.Groups`), issued at save and at load.
 
 ### A level belongs to one light, never to a group
 
