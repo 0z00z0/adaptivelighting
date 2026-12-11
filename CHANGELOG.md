@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-11
+
 - A lamp that is off comes straight on with no fade; dimming and switching off keep the room's fade.
 - Each lamp on the room page takes a minimum level: never sent lower while on, and from off it starts there at once and fades up.
 - A room can hold light groups, set in the settings file: lamps lit, held and switched off by sensors of their own, and the room event names the lit ones in a new `lit_groups` field.
