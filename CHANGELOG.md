@@ -12,6 +12,10 @@ against each other.
 
 ## [Unreleased]
 
+- "Waiting for Home Assistant" on the house page clears by itself once Home Assistant is back; an open house or room page re-reads its pickers on reconnect, in both designs, without a reload.
+- The house page says "Home Assistant is starting" while Home Assistant answers but has not finished starting.
+- The connection to Home Assistant is tried every 5 s, each attempt given up after 15 s, instead of NetDaemon's wait that grows to 80 s; an outage logs one line, not one per attempt. A house gets this from `AddAdaptiveLighting`, which must come after `UseNetDaemonRuntime`.
+
 ## [2026.12.2] - 2026-12-11
 
 - A lamp, motion sensor, lead-in sensor or light-level sensor that Home Assistant does not know is a warning about the room, not a skipped room. The same goes for a light named under *Brightness and warmth*.
