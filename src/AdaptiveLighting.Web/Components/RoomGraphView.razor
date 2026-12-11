@@ -1,0 +1,46 @@
+@* Both designs draw this one; each styles the rg-* classes in its own sheet. Inside the tile's link, so hidden
+   from the accessible name: the tile's own text says the level. *@
+<span class="rg" aria-hidden="true">
+	<svg class="rg-plot" viewBox="0 0 100 @N(RoomGraph.Height)" preserveAspectRatio="none">
+		@foreach (GraphMark mark in Graph.Marks)
+		{
+			<line class="rg-mark" x1="@N(mark.LeftPct)" x2="@N(mark.LeftPct)" y1="0" y2="@N(RoomGraph.Height)" />
+		}
+		<line class="rg-now" x1="@N(Graph.NowPct)" x2="@N(Graph.NowPct)" y1="0" y2="@N(RoomGraph.Height)" />
+		@foreach (string past in Graph.Past)
+		{
+			<path class="rg-past" d="@past" />
+		}
+		@if (Graph.Planned is { } planned)
+		{
+			<path class="rg-plan" d="@planned" />
+		}
+	</svg>
+	<span class="rg-band">
+		@foreach (GraphBand band in Graph.Band)
+		{
+			<i class="@(band.IsAhead ? "rg-ahead" : null)" style="left:@N(band.LeftPct)%;width:@N(band.WidthPct)%;background:@KelvinColour.Css(band.Kelvin)"></i>
+		}
+	</span>
+	<span class="rg-scale">
+		<span>@Graph.Highest&nbsp;%</span>
+		@if (Graph.Lowest != Graph.Highest)
+		{
+			<span>@Graph.Lowest&nbsp;%</span>
+		}
+	</span>
+	<span class="rg-ticks">
+		@foreach (GraphMark mark in Graph.Marks)
+		{
+			<span style="left:@N(mark.LeftPct)%">@mark.Label</span>
+		}
+	</span>
+</span>
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomGraph Graph { get; set; } = default!;
+
+	// Invariant: under nb-NO a double renders 62,5 and the attribute is dropped.
+	private static string N(double value) => InvariantNumber.Format(value, 2);
+}

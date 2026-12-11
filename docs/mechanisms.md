@@ -621,6 +621,31 @@ They share one motion latch, because the rooms and the mode brain must not disag
 period has begun. That latch is a required constructor argument: an engine wired without it used to build its
 own and answer differently from every room.
 
+### Each kind of house mode uses a fixed set of settings
+
+`HouseModeSettings` is the table: Normal uses only a scene, Sleep uses everything, Away and Guest everything
+but the sleep period. The House modes editor shows a setting only where `Uses` says so, and the engine reads
+the period reset through `ResetPeriodOf`. A value a kind does not use stays in the file, so switching the kind
+back restores it, and it does nothing meanwhile. The table mirrors what the engine already did per kind, with
+one gap still read directly: `HouseModeRules` reads `ActivateWhileOn`, the presence reset and the quiet-time
+switch off the option itself, and only the first of those runs on a Normal row a hand edited.
+
+**Reset on movement** is three choices over the same two fields: never (`ResetOnPresence` false), any motion
+sensor (true, empty list) and specific sensors (true, a list). Never and any sensor clear the list. Specific
+with nothing picked yet stores as any sensor, which is what the engine does with an empty list.
+
+### The house-mode status line says who set the mode
+
+`HouseModeStatus` reads the mode in force, what put it there and since when. A forcing entity reports itself
+through the area snapshot's `Forced`; the quiet-time switch does the same. Otherwise `SelectWrites` holds the
+last option the engine wrote to each select, recorded in `SelectMirror.Ensure`, and a select whose value and
+`last_changed` match it within a minute was set by the engine; anything else reads as set in Home Assistant.
+`SelectWrites` is process memory, so after a restart an engine-set mode reads as set in Home Assistant.
+
+The yellow (i) shows when the engine decides, the mode in force is not Normal, and nothing can move it off: no
+reset with a Normal option to return to, no period that sets another mode, and no `ActivateWhileOn` entity on
+any option. The quiet-time switch is not counted, because it acts only from Normal.
+
 ### The house-mode select is the only thing that decides away
 
 **The rule.** `HouseState.Mode` is Away when, and only when, `ActiveKind` is `ModeKind.Away`. Phone and
@@ -1996,6 +2021,24 @@ taken. Under an override there are no boundaries at all: the named period holds 
 is what the engine is running.
 
 `BoardView.Band` turns those stretches into percentages of the board's width and decides nothing else.
+
+### A room tile's graph: the recorder behind, the engine ahead
+
+The past line is what the room's bulbs reported, read from Home Assistant's recorder with
+`history/history_during_period` over the app's own NetDaemon connection (`IHomeAssistantRunner.CurrentConnection`).
+Attributes are needed for brightness, and an attribute-only change is not "significant" to the recorder, so the
+command asks for full rows. `RecordedLevels` is one singleton for every open dashboard: it asks at most every
+5 minutes, the first time for the whole day in one call for all rooms, afterwards only from its last answer. A
+room's level at an instant is the mean over its bulbs that answer, an off bulb counting 0; a stretch where none
+answers is a gap.
+
+The line ahead is `LightingEngineHost.PlanOf`, one step per period start for the next 6 hours, resolved by the
+room's own `TargetResolver`: the room's and each light's own levels, the daylight curve at today's reading, the
+sleep cap, every bulb's minimum, and the house mode each period start would write (`HouseAhead`, the same rule
+as `PeriodTracker.OnPeriodEntered`). Blends are not drawn; each step starts at its boundary. Where a dropdown
+picks the period nothing is drawn ahead, because no boundary can be known. The page never derives a level.
+
+The graph is read after the dashboard's first draw and redrawn once a minute from the cache.
 
 ### The activity record renders per event, the engine publishes per area
 

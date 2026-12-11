@@ -1255,42 +1255,31 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		Revalidate();
 	}
 
-	/// <summary>Applies an edit from a mode sentence; the key carries which option it belongs to.</summary>
-	/// <remarks>Decoded by <see cref="HouseSentences.TryReadModeKey"/> and never parsed here, so one file owns
-	/// both halves.</remarks>
-	public void OnModeEdited(SentenceEdit edit)
+	/// <summary>The line under "Set by": the mode in force, what set it and since when.</summary>
+	public HouseModeStatus? ModeStatus
 	{
-		ArgumentNullException.ThrowIfNull(edit);
-
-		if (!HouseSentences.TryReadModeKey(edit.Key, out int index, out string property)
-			|| _config.Global.HouseMode is not { } houseMode
-			|| index < 0
-			|| index >= houseMode.Options.Count)
+		get
 		{
-			_logger.LogWarning("A mode sentence offered an edit to {Key}, which names no option on this document.", edit.Key);
+			string? entity = _config.Global.HouseMode?.EntityId;
 
-			return;
+			if (entity is null)
+				return null;
+
+			// Every room's report carries the same house-wide reading; the engine alone knows what it forced.
+			ForcedMode? forced = _cache.Snapshots.Select(snapshot => snapshot.Forced).FirstOrDefault(found => found is not null);
+			string? forcingId = forced?.EntityId;
+
+			return HouseModeStatus.Of(
+				_config.Global.HouseMode,
+				_config.Periods,
+				ActiveModeValue,
+				_catalog.ReadingOf(entity).LastChanged,
+				forced,
+				forcingId is null ? null : _catalog.FriendlyNameOrId(forcingId),
+				forcingId is null ? null : _catalog.ReadingOf(forcingId).LastChanged,
+				SelectWrites.LastTo(entity),
+				DateTimeOffset.Now);
 		}
-
-		HouseModeOptionConfig option = houseMode.Options[index];
-
-		switch (property)
-		{
-			case nameof(HouseModeOptionConfig.ActivateAfterNoMotionMinutes):
-				option.ActivateAfterNoMotionMinutes = edit.Minutes;
-				break;
-
-			case nameof(HouseModeOptionConfig.ResetPresenceGraceMinutes):
-				option.ResetPresenceGraceMinutes = edit.Minutes;
-				break;
-
-			default:
-				_logger.LogWarning("A mode sentence offered an edit to {Property}, which the House tab does not know how to apply.", property);
-
-				return;
-		}
-
-		Revalidate();
 	}
 
 	// ---- the house: what every room starts with ----

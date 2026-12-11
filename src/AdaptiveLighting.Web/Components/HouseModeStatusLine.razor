@@ -1,0 +1,26 @@
+@namespace Adaptive.UI
+
+@if (Status is { } status)
+{
+	<p class="hint housemode-status info-host">
+		<span class="info-line">
+			<strong>@status.Mode</strong>
+			<span>&middot; @status.SetBy</span>
+			@if (status.Since is { Length: > 0 } since)
+			{
+				<span>&middot; @since</span>
+			}
+			@if (status.Stuck)
+			{
+				<InfoPopover Label="Nothing ends this mode" Severity="InfoSeverity.Warn">
+					No reset, period or switch moves the house off this mode. It stays until the house mode is changed.
+				</InfoPopover>
+			}
+		</span>
+	</p>
+}
+
+@code {
+	[Parameter]
+	public HouseModeStatus? Status { get; set; }
+}

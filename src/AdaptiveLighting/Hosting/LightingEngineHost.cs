@@ -239,6 +239,16 @@ public sealed class LightingEngineHost : IDisposable
 		}
 	}
 
+	/// <summary>The running room's bulbs and its schedule until <paramref name="until"/>, or <c>null</c> when it is not running.</summary>
+	public RoomPlan? PlanOf(string? roomKey, DateTimeOffset until)
+	{
+		lock (_gate)
+			return roomKey is { Length: > 0 } key && _orchestrator?.Areas
+				.FirstOrDefault(area => area.Enabled && string.Equals(area.RoomKey, key, StringComparison.OrdinalIgnoreCase)) is { } area
+				? area.Plan(until)
+				: null;
+	}
+
 	/// <summary>The bulbs more than one room commands, found once at engine start. Empty while faulted.</summary>
 	public IReadOnlyList<SuspectLight> SharedLights => _orchestrator?.SharedLights ?? [];
 

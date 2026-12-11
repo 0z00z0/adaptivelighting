@@ -117,46 +117,76 @@ public sealed class HouseSentencesTests
 		StringAssert.Contains(Text(lines[1].Sentences.Single()), "the first Normal above");
 	}
 
-	[TestMethod]
-	public void An_Away_Mode_Says_What_Arms_It_And_What_Ends_It()
+	private static HouseModeConfig WithNormal(params HouseModeOptionConfig[] options) => new()
 	{
-		HouseModeConfig modes = new()
+		Entity = "input_select.husmodus",
+		Options = [new HouseModeOptionConfig { Value = "Hjemme", Kind = ModeKind.Normal }, .. options]
+	};
+
+	private static string Line(HouseModeConfig modes, IReadOnlyList<TimePeriodConfig> periods, int index = 1) =>
+		Text(HouseSentences.Modes(modes, periods)[index].Sentences.Single());
+
+	[TestMethod]
+	public void An_Away_Mode_Says_What_Starts_It_And_What_Ends_It()
+	{
+		HouseModeConfig modes = WithNormal(new HouseModeOptionConfig
 		{
-			Entity = "input_select.husmodus",
-			Options =
-			[
-				new HouseModeOptionConfig
-				{
-					Value = "Borte",
-					Kind = ModeKind.Away,
-					ActivateAfterNoMotionMinutes = 360,
-					ResetOnPresence = true,
-					ResetPresenceGraceMinutes = 15
-				}
-			]
-		};
+			Value = "Borte",
+			Kind = ModeKind.Away,
+			ActivateAfterNoMotionMinutes = 360,
+			ResetOnPresence = true,
+			ResetPresenceGraceMinutes = 15
+		});
 
-		string text = Text(HouseSentences.Modes(modes, []).Single().Sentences.Single());
+		Assert.AreEqual(
+			"starts after 6 h without movement, then sweeps the lights off and pauses automatic lighting. Ends on movement. Not in the first 15 min.",
+			Line(modes, []));
+	}
 
-		StringAssert.StartsWith(text, "switches on by itself after the house has been still 6 h, then sweeps the lights off");
-		StringAssert.Contains(text, "It ends when someone comes home — ignoring the first 15 min");
+	// The no-movement switch is read by the engine for every kind but Normal, so the sentence says it for each.
+	[TestMethod]
+	public void Sleep_And_Guest_Say_They_Start_After_No_Movement()
+	{
+		HouseModeConfig modes = WithNormal(
+			new HouseModeOptionConfig { Value = "Natt", Kind = ModeKind.Sleep, ActivateAfterNoMotionMinutes = 120 },
+			new HouseModeOptionConfig { Value = "Gjester", Kind = ModeKind.Guest, ActivateAfterNoMotionMinutes = 60 });
+
+		StringAssert.StartsWith(Line(modes, [], 1), "starts after 2 h without movement, then holds night-gentle rooms");
+		StringAssert.StartsWith(Line(modes, [], 2), "starts after 1 h without movement, then holds every room");
 	}
 
 	[TestMethod]
-	public void A_Mode_Nothing_Arms_Says_Nothing_About_Arming()
+	public void A_Mode_Nothing_Ends_Stays_Until_The_House_Mode_Is_Changed()
 	{
-		HouseModeConfig modes = new()
-		{
-			Entity = "input_select.husmodus",
-			Options = [new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away, Scene = "scene.natt" }]
-		};
-
-		Sentence sentence = HouseSentences.Modes(modes, []).Single().Sentences.Single();
+		HouseModeConfig modes = WithNormal(new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away, Scene = "scene.natt" });
 
 		Assert.AreEqual(
-			"runs the scene.natt scene and pauses automatic lighting until you switch the house back yourself.",
-			Text(sentence));
-		Assert.AreEqual(0, Tokens(sentence).Length, "with nothing to tune there is nothing to offer a popover for");
+			"runs the scene.natt scene and pauses automatic lighting. Stays until the house mode is changed.",
+			Line(modes, []));
+		Assert.IsFalse(Line(modes, []).Contains("yourself", StringComparison.Ordinal));
+	}
+
+	[TestMethod]
+	public void A_Period_That_Switches_To_Another_Mode_Is_Named_As_The_End()
+	{
+		HouseModeConfig modes = WithNormal(new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away });
+		List<TimePeriodConfig> periods =
+		[
+			new TimePeriodConfig { Id = "Morning", Name = "Morning", Start = "07:00", SetsModeId = "Hjemme" },
+			new TimePeriodConfig { Id = "Away", Name = "Day", Start = "09:00", SetsModeId = "Borte" }
+		];
+
+		StringAssert.EndsWith(Line(modes, periods), "Ends when the Morning period starts.");
+	}
+
+	// A reset writes the dropdown, so with Home Assistant owning it nothing set here ends the mode.
+	[TestMethod]
+	public void Under_Home_Assistant_Resets_Are_Not_Promised()
+	{
+		HouseModeConfig modes = WithNormal(new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away, ResetOnPresence = true });
+		modes.Authority = HouseModeAuthority.HomeAssistant;
+
+		StringAssert.EndsWith(Line(modes, []), "Stays until the house mode is changed.");
 	}
 
 	[TestMethod]
@@ -175,28 +205,18 @@ public sealed class HouseSentencesTests
 	}
 
 	[TestMethod]
-	public void Several_Endings_Are_Joined_As_English()
+	public void Several_Endings_Are_Joined_With_Movement_Last()
 	{
-		HouseModeConfig modes = new()
+		HouseModeConfig modes = WithNormal(new HouseModeOptionConfig
 		{
-			Entity = "input_select.husmodus",
-			Options =
-			[
-				new HouseModeOptionConfig
-				{
-					Value = "Natt",
-					Kind = ModeKind.Sleep,
-					ClampPeriodId = "Night",
-					ResetOnPeriodStartId = "Morning",
-					ResetOnPresence = true,
-				}
-			]
-		};
+			Value = "Natt",
+			Kind = ModeKind.Sleep,
+			ClampPeriodId = "Night",
+			ResetOnPeriodStartId = "Morning",
+			ResetOnPresence = true,
+		});
 
-		StringAssert.Contains(
-			Text(HouseSentences.Modes(modes, []).Single().Sentences.Single()),
-			"It ends when someone comes home — ignoring the first 15 min so your own leaving does not cancel it, "
-			+ "or when the Morning period starts.");
+		StringAssert.EndsWith(Line(modes, []), "Ends when the Morning period starts, or on movement. Not in the first 15 min.");
 	}
 
 	[TestMethod]
@@ -209,51 +229,5 @@ public sealed class HouseSentencesTests
 		};
 
 		Assert.AreEqual("This option", HouseSentences.Modes(modes, []).Single().Name);
-	}
-
-	// ===================== the mode token keys =====================
-
-	// The key is an encoding written and read by HouseSentences alone. A page that parses it itself splits the
-	// two halves across two files.
-	[TestMethod]
-	public void A_Mode_Token_Key_Round_Trips()
-	{
-		string key = HouseSentences.ModeKey(2, nameof(HouseModeOptionConfig.ResetPresenceGraceMinutes));
-
-		Assert.IsTrue(HouseSentences.TryReadModeKey(key, out int index, out string property));
-		Assert.AreEqual(2, index);
-		Assert.AreEqual(nameof(HouseModeOptionConfig.ResetPresenceGraceMinutes), property);
-	}
-
-	[TestMethod]
-	public void An_Area_Setting_Key_Is_Not_A_Mode_Key()
-	{
-		Assert.IsFalse(HouseSentences.TryReadModeKey(nameof(AreaSettings.VacancyTimeoutSeconds), out _, out _));
-		Assert.IsFalse(HouseSentences.TryReadModeKey(null, out _, out _));
-		Assert.IsFalse(HouseSentences.TryReadModeKey("mode:notanumber:Thing", out _, out _));
-		Assert.IsFalse(HouseSentences.TryReadModeKey("mode:1:", out _, out _));
-	}
-
-	[TestMethod]
-	public void Each_Mode_Keys_Its_Tokens_To_Itself()
-	{
-		HouseModeConfig modes = new()
-		{
-			Entity = "input_select.husmodus",
-			Options =
-			[
-				new HouseModeOptionConfig { Value = "Hjemme", Kind = ModeKind.Normal },
-				new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away, ResetOnPresence = true },
-				new HouseModeOptionConfig { Value = "Gjester", Kind = ModeKind.Guest, ResetOnPresence = true }
-			]
-		};
-
-		IReadOnlyList<ModeLine> lines = HouseSentences.Modes(modes, []);
-
-		Assert.IsTrue(HouseSentences.TryReadModeKey(Tokens(lines[1].Sentences.Single()).Single().Key, out int away, out _));
-		Assert.IsTrue(HouseSentences.TryReadModeKey(Tokens(lines[2].Sentences.Single()).Single().Key, out int guest, out _));
-
-		Assert.AreEqual(1, away);
-		Assert.AreEqual(2, guest);
 	}
 }

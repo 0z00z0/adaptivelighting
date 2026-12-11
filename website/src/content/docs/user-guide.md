@@ -123,6 +123,11 @@ Top to bottom:
 - **The lanes** — one line per room on a shared time axis, grouped under floor headings, showing the
   **last four hours** behind the now-line and the **next two** after it. A room behaving normally
   has an empty track, and past six rooms the quiet ones drop to chips.
+- **Rooms** — one tile per switched-on room with its level now and a small graph of its day: a
+  solid line for the brightness its lamps reported over the last 24 hours, a dashed line for the
+  level planned for the next 6 hours, and a band under the line for the colour temperature. The
+  planned line is what the room would use if somebody is there; a room whose period is picked by a
+  dropdown in Home Assistant has none. A room the recorder holds nothing for has no graph.
 - **What's worth knowing** — the exceptions, newest at top, each line naming the room, what it did
   and why. Room names link through to their pages. It carries only what the lanes cannot draw:
   somebody overriding the engine by hand, a room the engine could have lit and did not, a change of
@@ -284,7 +289,8 @@ midsummer and midwinter, and a period that cannot be placed is skipped.
 option with what it means: Normal, Sleep, Away or Guest. An Away or Guest option can run a scene. A
 non-Normal option can switch itself on when the house has had no movement for a set time, and can
 reset to Normal on movement, at a time, or when a period starts. The mode you are in is marked
-*active now*.
+*active now*, and the line under *Set by* says what set it and since when. A yellow (i) there means
+nothing will end that mode by itself.
 
 **House** — the settings there is exactly one of.
 
