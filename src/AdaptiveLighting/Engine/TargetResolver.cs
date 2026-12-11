@@ -92,6 +92,36 @@ internal sealed class TargetResolver
 		return new AreaTargets(room, lights);
 	}
 
+	/// <summary>The commands each period start from <paramref name="from"/> to <paramref name="to"/> would send, or <c>null</c> where a dropdown picks the period.</summary>
+	// The daylight curve reads the light outside now; the sleep cap follows the mode each period start would write.
+	public IReadOnlyList<(DateTimeOffset At, AreaTargets Targets)>? Ahead(DateTimeOffset from, DateTimeOffset to, HouseState house)
+	{
+		if (_circadian.DropdownDecides)
+			return null;
+
+		List<(DateTimeOffset, AreaTargets)> steps = [];
+
+		foreach (PeriodSpan span in _circadian.PeriodsAcross(from, to))
+		{
+			// The period in force at from has already written its mode.
+			if (span.From > from)
+				house = HouseAhead.After(house, span.Period, _global.HouseMode);
+
+			if (_circadian.GetPeriodTarget(span.Period.Key) is not { } period)
+				continue;
+
+			Dictionary<string, LightTarget> lights = new(StringComparer.OrdinalIgnoreCase);
+
+			foreach ((string light, CircadianCalculator calculator) in _lightCalculators)
+				if (calculator.GetPeriodTarget(span.Period.Key) is { } own)
+					lights[light] = Shape(own, house);
+
+			steps.Add((span.From, new AreaTargets(Shape(period, house), lights)));
+		}
+
+		return steps;
+	}
+
 	private static readonly IReadOnlyDictionary<string, LightTarget> NoLightTargets =
 		new Dictionary<string, LightTarget>(StringComparer.OrdinalIgnoreCase);
 

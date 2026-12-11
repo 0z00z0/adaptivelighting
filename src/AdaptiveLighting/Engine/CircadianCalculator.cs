@@ -228,6 +228,9 @@ public sealed class CircadianCalculator
 		return period is null ? null : TargetOf(period);
 	}
 
+	/// <summary>Whether a dropdown in Home Assistant picks the period, so no boundary ahead can be known.</summary>
+	public bool DropdownDecides => _periodOverride is not null;
+
 	/// <summary>The period a reference names, or <c>null</c> when this table has none.</summary>
 	public TimePeriodConfig? PeriodWithKey(string? periodKey) =>
 		periodKey is { Length: > 0 } ? _periods.ByKey(periodKey) : null;

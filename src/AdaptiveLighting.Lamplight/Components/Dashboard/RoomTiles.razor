@@ -1,11 +1,21 @@
 @using AdaptiveLighting.Lamplight.Components.Kit
+@using AdaptiveLighting.Web.Components
 
 <section aria-label="Rooms">
-	<h2 class="sec-h">Rooms</h2>
+	<h2 class="sec-h">
+		<span class="info-line">Rooms
+			@if (Rooms.Any(room => GraphOf?.Invoke(room) is not null))
+			{
+				<Info Label="Room graphs">@RoomGraph.Help</Info>
+			}
+		</span>
+	</h2>
 
 	<div class="tiles">
 		@foreach (RoomTile room in Rooms)
 		{
+			RoomGraph? graph = GraphOf?.Invoke(room);
+
 			@if (room.Failure is not null)
 			{
 				<a class="tile dark" href="@HouseView.RoomHref(room.AreaId)" @key="@room.Key">
@@ -36,6 +46,10 @@
 							<small>@kelvin&nbsp;K</small>
 						}
 					</span>
+					@if (graph is not null)
+					{
+						<RoomGraphView Graph="graph" />
+					}
 				</a>
 			}
 			else
@@ -43,6 +57,10 @@
 				<a class="tile dark" href="@HouseView.RoomHref(room.AreaId)" @key="@room.Key">
 					<b>@room.Name</b>
 					<span class="pct"><i class="lampdot dark" aria-hidden="true"></i>off</span>
+					@if (graph is not null)
+					{
+						<RoomGraphView Graph="graph" />
+					}
 				</a>
 			}
 		}
@@ -60,6 +78,10 @@
 
 	[Parameter]
 	public HiddenRoomsNote? Hidden { get; set; }
+
+	/// <summary>A room's day, or <c>null</c> while it has none to draw.</summary>
+	[Parameter]
+	public Func<RoomTile, RoomGraph?>? GraphOf { get; set; }
 
 	private static string? Paint(RoomLamp lamp) => LampPaint.Style(lamp.IsLit, lamp.BrightnessPct, lamp.Kelvin);
 }

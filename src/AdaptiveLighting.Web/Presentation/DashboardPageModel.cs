@@ -45,6 +45,12 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private IDisposable? _subscription;
 	private IDisposable? _ticker;
 
+	private readonly RecordedLevels? _recorded;
+	private readonly CancellationTokenSource _closing = new();
+	private IReadOnlyDictionary<string, RoomGraph> _graphs = new Dictionary<string, RoomGraph>(StringComparer.Ordinal);
+	private DateTimeOffset _graphsAt = DateTimeOffset.MinValue;
+	private bool _readingGraphs;
+
 	/// <summary>Builds the model over the services the dashboard needs.</summary>
 	/// <param name="dispatch">
 	///     Runs work on whatever thread the interface renders on. The subscription and the clock fire off a
@@ -58,8 +64,10 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 		ModeService service,
 		HaCatalog catalog,
 		ILogger logger,
-		Func<Action, Task> dispatch)
+		Func<Action, Task> dispatch,
+		RecordedLevels? recorded = null)
 	{
+		_recorded = recorded;
 		_cache = cache ?? throw new ArgumentNullException(nameof(cache));
 		_log = log ?? throw new ArgumentNullException(nameof(log));
 		_engine = engine ?? throw new ArgumentNullException(nameof(engine));
@@ -121,8 +129,66 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 		if (HouseBar != before)
 			Changed?.Invoke();
 
+		ReadGraphsWhenDue();
+
 		Tick?.Invoke();
 	});
+
+	// ---- the room graphs -------------------------------------------------------------------------------
+
+	/// <summary>How often the graphs are redrawn; the recorder itself is asked at most every five minutes.</summary>
+	private static readonly TimeSpan GraphsEvery = TimeSpan.FromMinutes(1);
+
+	/// <summary>A room's day, or <c>null</c> while it has none to draw.</summary>
+	public RoomGraph? GraphOf(RoomTile room) => _graphs.GetValueOrDefault(room.Key);
+
+	// Off the page's thread, so the first draw never waits on the recorder.
+	private void ReadGraphsWhenDue()
+	{
+		if (_recorded is null || _readingGraphs || Now - _graphsAt < GraphsEvery)
+			return;
+
+		_readingGraphs = true;
+		_graphsAt = Now;
+		_ = ReadGraphsAsync(_roomTiles, Now);
+	}
+
+	private async Task ReadGraphsAsync(IReadOnlyList<RoomTile> rooms, DateTimeOffset now)
+	{
+		try
+		{
+			Dictionary<string, RoomPlan> plans = new(StringComparer.Ordinal);
+			foreach (RoomTile room in rooms.Where(room => room.Failure is null))
+				if (_engine.PlanOf(room.Key, now + RoomGraph.Ahead) is { Lamps.Count: > 0 } plan)
+					plans[room.Key] = plan;
+
+			IReadOnlyDictionary<string, IReadOnlyList<LampSample>> recorded = await _recorded!
+				.ReadAsync([.. plans.Values.SelectMany(plan => plan.Lamps).Distinct(StringComparer.OrdinalIgnoreCase)], _closing.Token)
+				.ConfigureAwait(false);
+
+			Dictionary<string, RoomGraph> graphs = new(StringComparer.Ordinal);
+			foreach ((string key, RoomPlan plan) in plans)
+				if (RoomGraph.Build(plan.Lamps, recorded, plan.Ahead, now) is { } graph)
+					graphs[key] = graph;
+
+			await _dispatch(() =>
+			{
+				_graphs = graphs;
+				Changed?.Invoke();
+			}).ConfigureAwait(false);
+		}
+		catch (OperationCanceledException)
+		{
+		}
+		catch (Exception error)
+		{
+			_logger.LogWarning(error, "The room graphs could not be drawn.");
+		}
+		finally
+		{
+			_readingGraphs = false;
+		}
+	}
 
 	// ---- the house bar ---------------------------------------------------------------------------------
 
@@ -523,5 +589,7 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	{
 		_subscription?.Dispose();
 		_ticker?.Dispose();
+		// Cancelled, not disposed: a read in flight still asks for its token.
+		_closing.Cancel();
 	}
 }
