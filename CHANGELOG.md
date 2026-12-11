@@ -12,12 +12,14 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-11
+
 - "Waiting for Home Assistant" on the house page clears by itself once Home Assistant is back; an open house or room page re-reads its pickers on reconnect, in both designs, without a reload.
 - The house page says "Home Assistant is starting" while Home Assistant answers but has not finished starting.
 - The connection to Home Assistant is tried every 5 s, each attempt given up after 15 s, instead of NetDaemon's wait that grows to 80 s; an outage logs one line, not one per attempt. A house gets this from `AddAdaptiveLighting`, which must come after `UseNetDaemonRuntime`.
 - Each room tile on the dashboard shows its day in both designs: the brightness its lamps reported over the last 24 hours, the level planned for the next 6 hours as a dashed line, a band for the colour temperature, the lowest and highest value, and marks at now, midnight and noon. The (i) beside *Rooms* explains the lines. The Web design gains a *Rooms* section of tiles to carry it.
 - House modes: a line under *Set by* names the mode in force, what set it (Home Assistant, adaptive lighting, adaptive lighting after no movement, or the entity holding it) and since when, with a yellow (i) when nothing will end that mode by itself.
-- House modes: each option shows only the settings its kind uses; a value its kind does not use stays stored. *Reset on movement* is never, any motion sensor or specific sensors, the delay reads "Do not reset during the first 15 min after changing to this mode" with presets and a stepper, and *Switch to this mode after no movement* is off or after a time with presets.
+- House modes: each option shows only the settings its kind uses; a value its kind does not use stays stored, except that choosing *Normal* clears them. *Reset on movement* is never, any motion sensor or specific sensors, the delay reads "Do not reset during the first 15 min after changing to this mode" with presets and a stepper, and *Switch to this mode after no movement* is off or after a time with presets.
 - House modes: *What each mode does* is read-only, so each time is edited in one place, and it no longer says a mode lasts "until you switch the house back yourself" when a period or reset ends it. Sleep and Guest name their no-movement switch, and endings read "Ends on movement. Not in the first 15 min." The fold header writes "after 6 h without movement" and does not repeat a name that is its kind.
 - The house-mode page no longer says the dropdown has drifted on a correctly set-up house. An option the dropdown offers with no row of its own counts as Normal; only a row the dropdown no longer offers is drift.
 - A house a person put on Sleep, Away or Guest stays there through a quiet spell. The no-movement rule switches the house only while it is on Normal.
@@ -27,7 +29,6 @@ against each other.
 - A brightness or warmth slider dragged to its default stop names the schedule's value, or the room's on a lamp's own row, instead of the value it was showing.
 - A lamp left out of a room stays dark also when it sits in a Home Assistant light group the room uses. The group's other lamps are switched one by one instead, and a sub-group without a left-out lamp stays whole; the room page lists them that way.
 - A motion or light-level sensor left out of a room is no longer read through a Home Assistant sensor group either; the group's other sensors are read instead. A lamp or sensor carrying the exclude label stays out the same way when it sits inside a group.
-- The (i) beside the daylight reading points to *Daylight sensor* instead of the removed *Not right? Pick by hand*.
 - A Normal house mode with *Turn this mode on while* entities written into the file no longer forces Normal while one is on, and the dormant-rules notice and warnings no longer count them.
 - Lamplight: a row with nothing to explain draws no (i).
 
