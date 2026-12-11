@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- A time-of-day or house-mode select that another program keeps setting back is no longer rewritten without end. After three writes within 10 s the engine leaves it alone for 5 minutes, logs one warning that something else is writing it, naming what it reads and what was wanted, and then tries again. Two programs mirroring different periods onto one select had filled a 4 MB log in under four minutes.
+
 ## [2026.12.3] - 2026-12-11
 
 - "Waiting for Home Assistant" on the house page clears by itself once Home Assistant is back; an open house or room page re-reads its pickers on reconnect, in both designs, without a reload.

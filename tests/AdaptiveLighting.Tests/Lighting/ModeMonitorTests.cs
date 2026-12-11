@@ -85,7 +85,8 @@ public sealed class ModeMonitorTests
 		MovableSun? sun = null,
 		bool watchSun = true,
 		bool afterSave = false,
-		string? defaultKillSwitch = null)
+		string? defaultKillSwitch = null,
+		ILogger? logger = null)
 	{
 		TestScheduler scheduler = new TestScheduler();
 		scheduler.AdvanceTo((startAt ?? Evening).Ticks);
@@ -101,7 +102,7 @@ public sealed class ModeMonitorTests
 		// The rig's instants are at +00:00, so the household is UTC here too; otherwise every boundary assertion
 		// would mean a different hour on each box and on CI.
 		ModeMonitor monitor = new ModeMonitor(
-			ha, global, NullLogger.Instance, scheduler,
+			ha, global, logger ?? NullLogger.Instance, scheduler,
 			schedule, () => sun?.Times ?? SunTimes.Unknown, motion ?? [], Latch(schedule, global), lastPeriod ?? note,
 			PeriodSelectReader.For(ha, global, NullLogger.Instance), zone: TimeZoneInfo.Utc,
 			sunMoved: watchSun ? sun?.Moved : null, afterSave: afterSave, defaultKillSwitchEntity: defaultKillSwitch);
@@ -119,13 +120,14 @@ public sealed class ModeMonitorTests
 		ILastPeriodStore? lastPeriod = null,
 		MovableSun? sun = null,
 		bool watchSun = true,
-		bool afterSave = false)
+		bool afterSave = false,
+		ILogger? logger = null)
 	{
 		Rig rig = Build(global, periods, motion, startAt, ha =>
 		{
 			ha.SetState(Select, initialSelect);
 			seed?.Invoke(ha);
-		}, lastPeriod, sun, watchSun, afterSave);
+		}, lastPeriod, sun, watchSun, afterSave, logger: logger);
 		rig.Monitor.Start();
 		return rig;
 	}
@@ -1276,6 +1278,57 @@ public sealed class ModeMonitorTests
 
 		Assert.AreEqual(1, PeriodSelectCalls(rig.Ha, "Kveld"),
 			"the flip is seen at once, and the engine says what the period actually is");
+	}
+
+	// Something outside the engine sets the select back after every write. Each flip is a state change the engine
+	// answers with another write, so unbounded this runs at Home Assistant's round-trip speed.
+	[TestMethod]
+	public void PeriodSelect_SetBackAfterEveryWrite_StopsAfterAFewWrites_WarnsOnce_AndTriesAgainLater()
+	{
+		RecordingLogger logger = new();
+		Queue<string> echoes = new();
+
+		Rig rig = Build(WithPeriodSelect(PeriodAuthority.AdaptiveLighting, PeriodsInNorwegian()), startAt: Evening,
+			seed: ha =>
+			{
+				ha.SetState(Select, "Hjemme");
+				ha.SetState(PeriodSelect, "Morgen");
+			},
+			logger: logger);
+
+		rig.Ha.WhenCalled = call =>
+		{
+			if (call.Target?.EntityIds?.Contains(PeriodSelect) == true && call.Option() is { } option)
+				echoes.Enqueue(option);
+		};
+
+		// Drained here, not inside the call, so an unbounded loop ends the test instead of the stack.
+		void Pump()
+		{
+			for (int round = 0; round < 500 && echoes.TryDequeue(out string? written); round++)
+			{
+				rig.Ha.Trigger(PeriodSelect, written);
+				rig.Ha.Trigger(PeriodSelect, "Morgen");
+			}
+		}
+
+		rig.Monitor.Start();
+		Pump();
+
+		Assert.AreEqual(3, PeriodSelectCalls(rig.Ha, "Kveld"), "three writes, then it stops asking");
+		Assert.AreEqual(1, logger.Warnings.Count, "one warning for the whole burst");
+		StringAssert.Contains(logger.Warnings[0], PeriodSelect);
+		StringAssert.Contains(logger.Warnings[0], "'Morgen'");
+		StringAssert.Contains(logger.Warnings[0], "'Kveld'");
+
+		Advance(rig, TimeSpan.FromMinutes(4));
+		Pump();
+		Assert.AreEqual(3, PeriodSelectCalls(rig.Ha, "Kveld"), "the ticks inside the pause write nothing");
+
+		Advance(rig, TimeSpan.FromMinutes(1));   // the tick at the end of the pause
+		Pump();
+		Assert.AreEqual(6, PeriodSelectCalls(rig.Ha, "Kveld"), "after the pause it tries again, and stops again");
+		Assert.AreEqual(2, logger.Warnings.Count, "one warning per pause");
 	}
 
 	[TestMethod]

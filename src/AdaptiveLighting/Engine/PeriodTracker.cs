@@ -74,7 +74,8 @@ internal sealed class PeriodTracker
 		object gate,
 		Func<bool> isDisposed,
 		Action raiseChanged,
-		bool afterSave)
+		bool afterSave,
+		Func<DateTimeOffset> now)
 	{
 		_logger = logger;
 		_periods = periods;
@@ -92,7 +93,7 @@ internal sealed class PeriodTracker
 
 		// OptionForPeriod is non-null on the one authority that permits a write; PeriodSelectReader is where that
 		// branch is decided, and it is decided once.
-		_periodMirror = new SelectMirror(ha, periodSelect?.Entity, periodSelect?.OptionForPeriod is not null);
+		_periodMirror = new SelectMirror(ha, periodSelect?.Entity, periodSelect?.OptionForPeriod is not null, logger, now);
 
 		BuildMotionStartPeriods(motionSensorsByArea);
 	}

@@ -1134,6 +1134,15 @@ The mirror write works by **comparison, never by memory**: it writes only when t
 showing the wanted option. That makes it self-healing for a select moved by hand or one that came back from a
 restart on the wrong option. A remembered "already asked" latch would make both permanent.
 
+**A select another writer keeps setting back is left alone for a while.** Each flip is a state change, the
+engine answers it with a write, and the other writer answers that: measured at about 350 calls a second
+between two programs that each mirrored a different period onto one helper. `SelectMirror` refuses a fourth
+write to the same select within 10 s, warns once that something else is writing it, naming what it reads and
+what was wanted, and writes nothing for 5 minutes; the first change or tick after that is answered again. A
+single hand change is still put right at once, and a select that never echoes, retried once per tick, reaches
+the limit only with a tick under 5 s. Both mirrors share the bound, so a loop costs at most three writes and
+one warning per 5 minutes.
+
 ### Manual-override detection, and why a flat bulb looks like a person
 
 `IHaContext.CallService` is fire-and-forget and returns no context id, so nothing can compare context ids.
@@ -3051,6 +3060,7 @@ document settles on what both surfaces already show.
 | 24 h | `RoomFacts.LightSensorStuckAfter` | a sensor with any daylight changes through every dawn and dusk, so a day with no change is one that has stopped measuring; a windowless room that sits at 0 lx also trips it |
 | 20 % | low battery level | warns with time to replace the battery before most sensors stop reporting; used only where the device has no low-battery flag of its own |
 | 5 s, 15 s | `SteadyHomeAssistantRunner.Interval`, `AttemptCap` | a restart is noticed within 5 s of Home Assistant answering; 15 s outlasts a slow answer from a busy box and ends one stuck behind a dropped VPN |
+| 3 in 10 s, then 5 min | `SelectMirror.BurstLimit`, `BurstWindow`, `Pause` | a write loop runs at round-trip speed and spends three writes in well under a second; a retry per tick at the default 60 s never comes near it; 5 min keeps a loop to one warning per pause |
 | 3 digits, widening | readable id number, `ReadableId.Format` | sorts and reads at a glance in a hand-edited file; widening past 999 renames nothing already issued |
 
 ---
