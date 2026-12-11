@@ -1287,6 +1287,27 @@ that, a power cut would send the house away once the quiet time ran out.
   service call. Its return to on or off is a radio, not a hand (see *A bulb leaving or rejoining its group is
   not a hand*).
 
+### A room's lamps and sensors: Detected, Specific or None
+
+Each kind has one stored shape per choice, and `AreaEntityResolver.TryResolve` is the only reader that turns it
+into entities:
+
+- **Detected** — the list is null (`Lights`, `MotionSensors`) or `LuxSensor` is empty: discovery, minus
+  `ExcludeEntities`.
+- **Specific** — the list or `LuxSensor` names entities. Labels and `ExcludeEntities` are not applied.
+- **None** — `NoMotionSensors` or `NoLuxSensor` is true. It wins over a list, because an empty list already means
+  Detected. Lamps have no None: a room with no lamp is not a room. `FollowOutdoorLux` still applies under None.
+
+Specific with nothing picked yet stores exactly what Detected stores, so the page holds that choice in memory
+until a pick lands (`RoomPageModel.Sensors.cs`); a reload shows Detected. Choosing Specific starts from what the
+room uses now.
+
+No second discoverer exists. The engine commands `ResolvedArea.Lights` only; the room page asks the same resolver
+through `HaCatalog`; `LightingOrchestrator.EntitiesWithAnArea` reads the registry for the shared-lamp audit and
+commands nothing. **A left-out bulb inside a kept Home Assistant light group is still switched**, through the
+group: `WithoutExcluded` filters entries after the group pass, not the group's members. Leave the group out, or
+name the lamps under Specific.
+
 ### Motion sensor batteries
 
 For each motion sensor a room uses, the resolver finds the battery entities on the sensor's own device through
@@ -2210,6 +2231,9 @@ them alone reads as the dimmest setting rather than as borrowing.
 The mark is the zero of the real scale, not a decoration beside the control: it sits exactly where the thumb
 docks on the first real stop, and the pocket runs from the rail's left end up to it. Dragging left from a
 stated percentage therefore crosses the mark and lands in the pocket.
+
+The pocket's readout is built from `DefaultValue`, the number the surface above supplies, never from `Value`: on a
+stated row that is the row's own number, and the live readout named it as the default until the server answered.
 
 Placing it needs the thumb's own width. A native range thumb's centre travels inset by half of it, so a
 fraction of the ladder is not a fraction of the track: at sixteen stops, a 22 px thumb and a 243 px rail, a

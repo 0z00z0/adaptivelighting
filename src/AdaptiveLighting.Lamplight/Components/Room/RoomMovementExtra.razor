@@ -21,7 +21,7 @@
 	</Row>
 
 	<Row Label="Don't switch on while" Value="@(Model.IgnoreWhenOn.Count > 0 ? $"{Model.IgnoreWhenOn.Count} named" : "Nothing")" IsWide="true">
-		<Help>The room won't light itself while any of these is on. Tick the box for the opposite.</Help>
+		<Help>The room won't light itself while any of these is on, or off with While off.</Help>
 		<ChildContent>
 			<EntityListPicker Value="@Model.IgnoreWhenOn"
 							  ValueChanged="@Model.SetIgnoreWhenOn"
@@ -32,16 +32,16 @@
 							  Placeholder="binary_sensor.projector_is_on" />
 			@if (Model.IgnoreWhenOn is { Count: > 0 })
 			{
-				<label class="checks">
-					<input type="checkbox" checked="@Model.IgnoreWhenOnInverted" @onchange="@(args => Model.SetIgnoreWhenOnInverted(args.Value is true))" />
-					while these are off instead
-				</label>
+				<div class="seg" role="group" aria-label="Don't switch on while these are">
+					<button type="button" aria-pressed="@(Model.IgnoreWhenOnInverted ? "false" : "true")" @onclick="@(() => Model.SetIgnoreWhenOnInverted(false))">While on</button>
+					<button type="button" aria-pressed="@(Model.IgnoreWhenOnInverted ? "true" : "false")" @onclick="@(() => Model.SetIgnoreWhenOnInverted(true))">While off</button>
+				</div>
 			}
 		</ChildContent>
 	</Row>
 
 	<Row Label="Don't switch off while" Value="@(Model.KeepLitWhenOn.Count > 0 ? $"{Model.KeepLitWhenOn.Count} named" : "Nothing")" IsWide="true">
-		<Help>The room won't turn its own lights off while any of these is on. Switching off by hand still works.</Help>
+		<Help>The room won't turn its own lights off while any of these is on, or off with While off. Switching off by hand still works.</Help>
 		<ChildContent>
 			<EntityListPicker Value="@Model.KeepLitWhenOn"
 							  ValueChanged="@Model.SetKeepLitWhenOn"
@@ -52,10 +52,10 @@
 							  Placeholder="input_boolean.meeting" />
 			@if (Model.KeepLitWhenOn is { Count: > 0 })
 			{
-				<label class="checks">
-					<input type="checkbox" checked="@Model.KeepLitWhenOnInverted" @onchange="@(args => Model.SetKeepLitWhenOnInverted(args.Value is true))" />
-					while these are off instead
-				</label>
+				<div class="seg" role="group" aria-label="Don't switch off while these are">
+					<button type="button" aria-pressed="@(Model.KeepLitWhenOnInverted ? "false" : "true")" @onclick="@(() => Model.SetKeepLitWhenOnInverted(false))">While on</button>
+					<button type="button" aria-pressed="@(Model.KeepLitWhenOnInverted ? "true" : "false")" @onclick="@(() => Model.SetKeepLitWhenOnInverted(true))">While off</button>
+				</div>
 			}
 		</ChildContent>
 	</Row>

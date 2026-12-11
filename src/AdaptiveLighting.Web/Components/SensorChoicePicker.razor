@@ -1,0 +1,31 @@
+@using AdaptiveLighting.Web.Presentation
+
+@* Both designs: the first styles .cur, the second aria-pressed. *@
+<div class="seg" role="group" aria-label="@Label">
+	@if (OffersNone)
+	{
+		@Option(SensorChoice.None, "None")
+	}
+	@Option(SensorChoice.Detected, "Detected")
+	@Option(SensorChoice.Specific, "Specific")
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public SensorChoice Value { get; set; }
+
+	[Parameter]
+	public EventCallback<SensorChoice> ValueChanged { get; set; }
+
+	[Parameter]
+	public bool OffersNone { get; set; } = true;
+
+	[Parameter]
+	public string Label { get; set; } = "";
+
+	private RenderFragment Option(SensorChoice choice, string text) =>
+		@<button type="button"
+				 class="@(Value == choice ? "cur" : null)"
+				 aria-pressed="@(Value == choice ? "true" : "false")"
+				 @onclick="() => ValueChanged.InvokeAsync(choice)">@text</button>;
+}

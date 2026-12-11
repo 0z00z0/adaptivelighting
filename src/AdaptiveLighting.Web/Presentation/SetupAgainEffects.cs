@@ -14,8 +14,8 @@ public static class SetupAgainEffects
 	[
 		new("Chosen lamps and sensors",
 		[
-			nameof(AreaConfig.Lights), nameof(AreaConfig.MotionSensors), nameof(AreaConfig.LeadInSensors),
-			nameof(AreaConfig.LuxSensor), nameof(AreaConfig.FollowOutdoorLux), nameof(AreaConfig.DaylightSensor)
+			nameof(AreaConfig.Lights), nameof(AreaConfig.MotionSensors), nameof(AreaConfig.NoMotionSensors),
+			nameof(AreaConfig.LeadInSensors), nameof(AreaConfig.LuxSensor), nameof(AreaConfig.NoLuxSensor), nameof(AreaConfig.FollowOutdoorLux), nameof(AreaConfig.DaylightSensor)
 		]),
 		new("Blockers",
 		[
