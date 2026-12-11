@@ -1330,22 +1330,33 @@ No second discoverer exists. The engine commands `ResolvedArea.Lights` only; the
 through `HaCatalog`; `LightingOrchestrator.EntitiesWithAnArea` reads the registry for the shared-lamp audit and
 commands nothing.
 
-**A left-out lamp inside a Home Assistant light group is not switched through it**
-(`AreaEntityResolver.WithoutExcludedLights`). After the group pass, any entry whose leaves reach a left-out lamp
-is replaced by the rest of it, walking membership down:
+**A left-out lamp or sensor inside a Home Assistant group is not reached through it**
+(`AreaEntityResolver.WithoutLeftOut`). Left out means named in the room's `ExcludeEntities`, or carrying the
+exclude label at any depth of the group, a labelled sub-group included. After the group pass, any lamp, motion or
+light-level entry reaching a left-out entity is replaced by the rest of it, walking membership down:
 
-- A sub-group reaching no left-out lamp stays one entry; any other lamp becomes an entry of its own. A group
-  with no left-out lamp is untouched.
-- A promoted member passes the tests an overlap promotion does: light domain, no exclude label, a state.
-  Unpowered members stay.
-- A group whose lamps are all left out is gone. One of this app's light groups naming a replaced group takes
+- A sub-group reaching nothing left out stays one entry; any other member becomes an entry of its own. A group
+  with nothing left out is untouched.
+- What the room reads stays the same for the members left. A motion group reads on while any member does, and
+  the room treats its sensors the same way. A light-level group averaging its members is replaced by its clean
+  sub-groups and loose sensors, which the room averages with the same weights.
+- A promoted member passes the tests an overlap promotion does: the kind's domain (and for light level the
+  device class), a state. Unpowered and unavailable members stay.
+- A group whose members are all left out is gone. One of this app's light groups naming a replaced group takes
   its remaining parts, and a left-out lamp's own levels reach nothing.
-- An unavailable group lists no members and cannot be split. A left-out lamp in the area already holds it back
-  through *WithoutDarkGroups*; where a left-out lamp sits in no area of the room, every unavailable entry with no
-  device and no members is held back until the room is next built, unless it is all the room has. Its lamps are
-  then dark until that rebuild.
-- Motion and light-level groups are not split: `WithoutExcluded` drops whole entries there.
-- The shared-lamp audit follows `ResolvedArea.Lights`, so a lamp left out of one room is no longer shared.
+- An unavailable group lists no members and cannot be split. A left-out entity in the area already holds it back
+  through *WithoutDarkGroups*; where a left-out entity of the same kind sits in no area of the room, every
+  unavailable entry with no device and no members is held back until the room is next built, unless it is all
+  the room has. A labelled entity elsewhere in the house is not known to the room, so the label holds nothing back.
+- `DiscoverArea` applies the label split too, so the room page offers what the room uses.
+- The shared-lamp audit follows `ResolvedArea.Lights`, so a left-out or labelled lamp is not shared.
+
+Traps:
+
+- A motion group set to *all members* reads on only while every member does. Its state does not say so, and
+  split it reads on while any remaining member does.
+- A light-level group of type minimum, maximum, median or last is split into the same average. Leave its
+  member out by naming the group's other sensors under Specific instead.
 
 ### Motion sensor batteries
 

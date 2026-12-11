@@ -821,10 +821,10 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>What the (i) beside <see cref="DaylightSourceNote"/> explains.</summary>
 	public string DaylightSourceWhy =>
 		Area?.DaylightSensor is { Length: > 0 }
-			? "This room's own choice. Change it under “Not right? Pick by hand”."
+			? "This room's own choice, set under “Daylight sensor”."
 			: Document.Global.OutdoorLuxSensor is { Length: > 0 }
-				? "The house's outdoor sensor. A room can pick its own under “Not right? Pick by hand”."
-				: "No outdoor sensor is named, so the curve holds the level at its dark end. Name one under House, or pick one for this room under “Not right? Pick by hand”.";
+				? "The house's outdoor sensor. Pick another under “Daylight sensor”."
+				: "No outdoor sensor, so the curve holds the dark end. Name one under House, or pick one under “Daylight sensor”.";
 
 	/// <summary>Applies one setting a drag or an arrow key changed, through the path the stepper uses.</summary>
 	public Task OnCurveEdited(CurveEdit edit) => SetNumber(edit.Key, edit.Value);
