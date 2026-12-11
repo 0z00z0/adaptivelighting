@@ -27,16 +27,16 @@
 			   the room at all. *@
 			<div class="room-head-actions">
 				<button type="button"
-						class="room-enable room-light @(Model.IsLightOn ? "on" : null)"
+						class="room-enable room-light @(Model.IsLightOn || Model.IsPartiallyOn ? "on" : null)"
 						role="switch"
-						aria-checked="@(Model.IsLightOn ? "true" : "false")"
+						aria-checked="@(Model.IsLightOn || Model.IsPartiallyOn ? "true" : "false")"
 						disabled="@(Model.LightRefusal is { Length: > 0 })"
 						aria-label="@($"Lights in {Model.RoomName}")"
 						title="@Model.LightTitle"
 						@onclick="Model.ToggleLight">
 					<span class="room-enable-lamp" aria-hidden="true"></span>
 					<span class="room-enable-label">Light</span>
-					<span class="room-enable-word">@(Model.IsLightOn ? "On" : "Off")</span>
+					<span class="room-enable-word">@(Model.IsPartiallyOn ? "Partially on" : Model.IsLightOn ? "On" : "Off")</span>
 				</button>
 
 				@* Writes an explicit true or false, never an absent key, and saves like every other edit here. *@

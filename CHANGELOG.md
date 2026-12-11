@@ -19,6 +19,7 @@ against each other.
 - Setting rooms up again keeps their light groups, and asks in a dialog listing what is reset and what is not changed; the same list sits behind the (i) beside each set-up-again button.
 - In Lamplight the card at the top of the room page shows the lamps' percentage only, without the word "off" or "lit" beside the room name.
 - Lamplight's settings page lists the rooms on a Rooms tab of their own, ahead of House.
+- In a room lit only by a light group the room page's light switch shows its on side, reading "Partially on", in both designs; pressing it lights the whole room.
 
 ## [2026.10.8] - 2026-11-09
 

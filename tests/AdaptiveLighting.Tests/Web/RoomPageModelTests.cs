@@ -377,6 +377,30 @@ public sealed class RoomPageModelTests
 	}
 
 	[TestMethod]
+	public async Task Only_A_Room_Lit_By_Its_Groups_Alone_Is_Partially_On()
+	{
+		AreaSnapshot groupOnly = TestingUntil(DateTimeOffset.Now) with
+		{
+			Groups = [new LightGroupSnapshot("group_001", "Reading", AreaState.AutoActive, true, null)]
+		};
+		Report(groupOnly);
+		RoomPageModel model = OpenRoom(out _);
+
+		Assert.IsTrue(model.IsPartiallyOn, "a lit group alone");
+		Assert.IsFalse(model.IsLightOn, "the press still has to light the room");
+
+		Report(groupOnly with { State = AreaState.AutoActive, BrightnessPct = 40 });
+		await WaitUntil(() => model.IsLightOn);
+		Assert.IsFalse(model.IsPartiallyOn, "the room's own lamps are lit too");
+
+		Report(groupOnly with { Groups = [new LightGroupSnapshot("group_001", "Reading", AreaState.AutoVacant, false, null)] });
+		await WaitUntil(() => !model.Lamp.IsLit);
+		Assert.IsFalse(model.IsPartiallyOn, "nothing is lit");
+
+		model.Dispose();
+	}
+
+	[TestMethod]
 	public void A_Group_Without_A_Lamp_Or_A_Sensor_Is_Not_Offered_For_Saving()
 	{
 		RoomPageModel model = OpenGroupRoom([Reading, Ceiling], out _);

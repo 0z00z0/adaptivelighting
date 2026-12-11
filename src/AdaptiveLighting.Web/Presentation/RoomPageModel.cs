@@ -334,6 +334,9 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 			|| snapshot.State is AreaState.OverriddenOn
 			|| snapshot is { State: AreaState.AutoActive, SceneApplied: { Length: > 0 } });
 
+	/// <summary>Whether only light groups are lit: the switch shows its on side, and a press there still lights the room.</summary>
+	public bool IsPartiallyOn => !IsLightOn && Lamp.IsLit;
+
 	/// <summary>Why the light switch is closed for the press it would make, or <c>null</c> when it can be pressed.</summary>
 	public string? LightRefusal => IsLightOn ? LightOffRefusal : LightOnRefusal;
 
