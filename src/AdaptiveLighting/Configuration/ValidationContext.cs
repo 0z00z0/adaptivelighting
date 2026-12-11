@@ -31,4 +31,7 @@ public sealed record ValidationContext
 
 	/// <summary>One sentence per retired setting the document on disk still carries, from <see cref="DocumentReadResult.RetiredKeys"/>.</summary>
 	public IReadOnlyList<string> RetiredKeys { get; init; } = [];
+
+	/// <summary>The bulbs beneath a light entity, following Home Assistant light groups to the bottom.</summary>
+	public Func<string, IReadOnlySet<string>>? LeavesOf { get; init; }
 }

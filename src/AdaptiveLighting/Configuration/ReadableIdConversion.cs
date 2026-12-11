@@ -72,8 +72,9 @@ internal static class ReadableIdConversion
 
 		// A hand-written document may carry readable ids and no counter.
 		bool countersRaised = ReadableId.RaiseCounters(counters, periods, config.Areas);
+		bool groupsMinted = ReadableId.MintGroups(counters, config.Areas);
 
-		return oldShape || roomsChanged || countersRaised;
+		return oldShape || roomsChanged || countersRaised || groupsMinted;
 	}
 
 	// The old chain: an explicit clamp, else the period whose SetsModeId names the option, else a period named night.

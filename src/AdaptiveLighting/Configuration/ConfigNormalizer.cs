@@ -22,6 +22,12 @@ public static class ConfigNormalizer
 		foreach (AreaConfig area in config.Areas.Where(area => string.IsNullOrWhiteSpace(area.AreaId) && string.IsNullOrWhiteSpace(area.Id)))
 			area.Id = ReadableId.NextRoom(global.IdCounters, config.Areas);
 
+		ReadableId.MintGroups(global.IdCounters, config.Areas);
+
+		// Null when empty, so a room that never had a group acquires no Groups: key.
+		foreach (AreaConfig area in config.Areas.Where(area => area.Groups is { Count: 0 }))
+			area.Groups = null;
+
 		// Written out as Lux, so a file passes through here on its first save and never says Either again.
 		if (config.Defaults.Darkness is DarknessSource.Either)
 			config.Defaults.Darkness = DarknessSource.Lux;

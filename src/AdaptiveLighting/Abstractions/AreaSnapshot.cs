@@ -3,6 +3,9 @@ using AdaptiveLighting.Engine;
 
 namespace AdaptiveLighting.Abstractions;
 
+/// <summary>One light group inside a room, as its own lamps stand.</summary>
+public sealed record LightGroupSnapshot(string Id, string Name, AreaState State, bool IsLit, DateTimeOffset? NextChangeAt);
+
 /// <summary>Everything worth knowing about an area at one instant.</summary>
 /// <remarks>
 ///     Anything the engine has not evaluated yet is <c>null</c>, never a default dressed as a fact, and so is any
@@ -53,7 +56,8 @@ public sealed record AreaSnapshot(
 	string? ActiveModeName = null,
 	string? RoomId = null,
 	string? TestingPeriodName = null,
-	bool AfterSave = false)
+	bool AfterSave = false,
+	IReadOnlyList<LightGroupSnapshot>? Groups = null)
 {
 	/// <summary>What the room is known by: the key the document gives it, else the area id. An event from a build without <c>room_id</c> carries no <c>RoomId</c>.</summary>
 	[System.Text.Json.Serialization.JsonIgnore]
@@ -98,6 +102,7 @@ public sealed record AreaSnapshot(
 		LightCount == other.LightCount &&
 		SameLights(LightLevels, other.LightLevels) &&
 		SameBatteries(LowBatteries, other.LowBatteries) &&
+		(Groups ?? []).SequenceEqual(other.Groups ?? []) &&
 		Forced == other.Forced;
 
 	// LightsMoved is left out: it says what this publish was about, like Reason. A light moving on its own is still
