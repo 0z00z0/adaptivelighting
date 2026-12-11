@@ -173,6 +173,19 @@ else
 		</section>
 	}
 
+	<section class="panel room-card">
+		<div class="room-card-head">
+			<span class="room-card-title">Light groups</span>
+			<span class="room-card-note info-host">
+				own sensors per group
+				<InfoPopover Label="Light groups">Lamps in a group light only by the group's own sensors. The rest of the room follows the room's sensors.</InfoPopover>
+			</span>
+		</div>
+		<LightGroupsEditor Model="@_model">
+			<Explain><InfoPopover Label="Can't save" Severity="InfoSeverity.Bad">@context</InfoPopover></Explain>
+		</LightGroupsEditor>
+	</section>
+
 	@* All settings, the gear and the log sit together at the foot of the page. *@
 	<section class="panel room-card">
 		<div class="room-morebar">

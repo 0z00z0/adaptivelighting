@@ -151,7 +151,7 @@ public static class BoardView
 		for (int index = 0; index < ordered.Count; index++)
 		{
 			// A lane is one room's history; the engine's own notices belong to none and paint nothing.
-			if (ordered[index].Snapshot is not { } snapshot || KindOf(snapshot.State) is not { } kind)
+			if (ordered[index].Snapshot is not { } snapshot || KindOf(DrawnState(snapshot)) is not { } kind)
 				continue;
 
 			DateTimeOffset from = ordered[index].At;
@@ -461,6 +461,16 @@ public static class BoardView
 		return left < TimeSpan.FromMinutes(2)
 			? $"in {left.TotalSeconds:0} s"
 			: $"at {Clock(at)}";
+	}
+
+	/// <summary>The state a lane draws: a quiet room whose light group is lit draws as lit.</summary>
+	public static AreaState DrawnState(AreaSnapshot snapshot)
+	{
+		ArgumentNullException.ThrowIfNull(snapshot);
+
+		return KindOf(snapshot.State) is null && snapshot.Groups?.Any(group => group.IsLit) is true
+			? AreaState.AutoActive
+			: snapshot.State;
 	}
 
 	/// <summary>What a state is drawn as, or <c>null</c> for the quiet states, which draw nothing.</summary>

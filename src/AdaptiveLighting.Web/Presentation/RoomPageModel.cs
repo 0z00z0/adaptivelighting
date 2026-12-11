@@ -1256,6 +1256,162 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 			Removing = false;
 	}
 
+	// ---- light groups ----------------------------------------------------------------------------------
+
+	/// <summary>The room's light groups as the page holds them.</summary>
+	public IReadOnlyList<LightGroupConfig> LightGroups => Area?.Groups ?? [];
+
+	/// <summary>The group open for editing, or <c>null</c>.</summary>
+	public LightGroupDraft? GroupDraft { get; private set; }
+
+	/// <summary>Why the room would stop resolving with the open group, in the resolver's words, or <c>null</c>.</summary>
+	public string? GroupRefusal { get; private set; }
+
+	public bool CanSaveGroup => GroupDraft is { IsComplete: true } && GroupRefusal is null;
+
+	/// <summary>The lamps a group may take: the room's own entries, never a bulb behind one.</summary>
+	public IReadOnlyList<string> GroupLampChoices => RoomLampEntries;
+
+	public IReadOnlyList<string> GroupSensorChoices =>
+	[
+		.. (Resolved?.MotionSensors ?? [])
+			.Concat(MotionChoices.Select(option => option.EntityId))
+			.Concat(GroupDraft?.MotionSensors ?? [])
+			.Distinct(StringComparer.OrdinalIgnoreCase)
+	];
+
+	/// <summary>Whether the group's lamps are lit now, or <c>null</c> before its first report.</summary>
+	public bool? GroupIsLit(LightGroupConfig group) =>
+		Snapshot?.Groups?.FirstOrDefault(lit => string.Equals(lit.Id, group?.Id, StringComparison.Ordinal))?.IsLit;
+
+	/// <summary>The group's lamps outside the room, as the resolver finds them.</summary>
+	public IReadOnlyList<string> GroupOrphans(LightGroupConfig group) =>
+		group?.Id is { Length: > 0 } id
+			? Resolved?.Groups.FirstOrDefault(resolved => string.Equals(resolved.Id, id, StringComparison.Ordinal))?.Orphans ?? []
+			: [];
+
+	/// <summary>The draft's lamps outside the room.</summary>
+	public IReadOnlyList<string> DraftOrphans =>
+		GroupDraft is { } draft
+			? [.. draft.Lights.Where(light => !RoomLampEntries.Contains(light, StringComparer.OrdinalIgnoreCase))]
+			: [];
+
+	/// <summary>The other group holding <paramref name="entityId"/> or a bulb behind it, or <c>null</c> when it is free.</summary>
+	public string? LampTakenBy(string entityId)
+	{
+		IReadOnlySet<string> mine = LeavesOf(entityId);
+
+		for (int index = 0; index < LightGroups.Count; index++)
+		{
+			if (index == GroupDraft?.Index)
+				continue;
+
+			LightGroupConfig other = LightGroups[index];
+
+			if (other.Lights.Any(light => LeavesOf(light).Overlaps(mine)))
+				return other.Name is { Length: > 0 } name ? name : other.Id ?? "another group";
+		}
+
+		return null;
+	}
+
+	public void NewGroup() => OpenDraft(new LightGroupDraft(null, "", [], []));
+
+	public void EditGroup(int index)
+	{
+		if (index >= 0 && index < LightGroups.Count)
+			OpenDraft(LightGroupDraft.Of(LightGroups, index));
+	}
+
+	public void CancelGroup()
+	{
+		GroupDraft = null;
+		GroupRefusal = null;
+	}
+
+	public void RenameDraft(string? name)
+	{
+		if (GroupDraft is not { } draft)
+			return;
+
+		draft.Name = name ?? "";
+		CheckDraft();
+	}
+
+	public void SetDraftLamp(string entityId, bool on)
+	{
+		if (GroupDraft is not { } draft)
+			return;
+
+		LightGroupDraft.Toggle(draft.Lights, entityId, on);
+		CheckDraft();
+	}
+
+	public void SetDraftSensor(string entityId, bool on)
+	{
+		if (GroupDraft is not { } draft)
+			return;
+
+		LightGroupDraft.Toggle(draft.MotionSensors, entityId, on);
+		CheckDraft();
+	}
+
+	public Task SaveGroup()
+	{
+		if (Area is not { } room || GroupDraft is not { } draft || !CanSaveGroup)
+			return Task.CompletedTask;
+
+		room.Groups = draft.AppliedTo(room.Groups);
+		CancelGroup();
+
+		return MarkDirty();
+	}
+
+	public Task DeleteGroup(int index)
+	{
+		if (Area is not { } room || room.Groups is not { } groups || index < 0 || index >= groups.Count)
+			return Task.CompletedTask;
+
+		room.Groups = [.. groups.Where((_, at) => at != index)];
+		CancelGroup();
+
+		return MarkDirty();
+	}
+
+	private IReadOnlyList<string> RoomLampEntries => Resolved?.Lights ?? Area?.Lights ?? [];
+
+	private void OpenDraft(LightGroupDraft draft)
+	{
+		GroupDraft = draft;
+		CheckDraft();
+	}
+
+	// An HA light group split between a group and the rest of the room is only caught by the resolver, and a save
+	// past it leaves the room not running, so the draft goes through the resolver first.
+	private void CheckDraft()
+	{
+		GroupRefusal = null;
+
+		if (Area is not { } room || GroupDraft is not { } draft || !draft.IsComplete)
+			return;
+
+		List<LightGroupConfig>? kept = room.Groups;
+
+		try
+		{
+			room.Groups = draft.AppliedTo(kept);
+			GroupRefusal = _catalog.PreviewArea(room, Defaults, Document.Global).Error;
+		}
+		finally
+		{
+			room.Groups = kept;
+		}
+	}
+
+	private IReadOnlySet<string> LeavesOf(string entityId) =>
+		Resolved?.LeavesOfEntry.GetValueOrDefault(entityId)
+		?? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { entityId };
+
 	// ---- what happened here ----------------------------------------------------------------------------
 
 	/// <summary>This room's reports, sifted; the card and its footer both read it, so the two counts agree.</summary>
@@ -1291,6 +1447,7 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 		SetupOpen = false;
 		Removing = false;
 		_removed = false;
+		CancelGroup();
 		SwitchOnNote = null;
 		_switchOnDismissed = false;
 

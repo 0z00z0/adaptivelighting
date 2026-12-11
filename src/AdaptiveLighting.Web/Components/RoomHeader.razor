@@ -3,7 +3,7 @@
 <div class="room-top">
 	<div class="room-lead">
 		<header class="room-head">
-			<span class="room-glow @(Model.Snapshot is { IsLit: true } ? "room-glow-lit" : null)" style="@GlowStyle" aria-hidden="true">
+			<span class="room-glow @(Model.Lamp.IsLit ? "room-glow-lit" : null)" style="@GlowStyle" aria-hidden="true">
 				@if (Model.Countdown is not null)
 				{
 					<span class="room-ring" style="@RingStyle" title="@CountdownTitle"></span>

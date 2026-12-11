@@ -935,6 +935,17 @@ lamp holds that group only, and each set counts down, dims and goes off on its o
 - **A save hands each group's hold, countdown and test to the group with the same id.** A renamed group keeps its
   hold; a deleted one hands on nothing.
 - **Ids are `group_001` onwards**, one counter for the house (`IdCounters.Groups`), issued at save and at load.
+- **The room page edits one group at a time in a draft** (`LightGroupDraft`), outside the document, so the page's
+  save timer never writes a half-made group. *Save group* is offered only with a name, a lamp and a sensor, and only
+  when the room's own resolver, run through `HaCatalog.PreviewArea` with the draft in place, accepts the room. The
+  validator cannot see a Home Assistant light group left with the room, and a save past the resolver leaves the
+  room not running. A new group goes in without an id; the save issues it on the page's own object, so a rename
+  afterwards keeps it.
+- **Lamps offered are the room's entries**, never a bulb behind one. A lamp whose bulbs another group holds is
+  greyed with that group's name. Orphans come from the same preview.
+- **The room's own state speaks for its ungrouped lamps only.** `RoomLamp.Of` and `BoardView.DrawnState` count a
+  room as lit when any group is, so dashboard tiles, lanes and the room header light; the levels shown stay the
+  room's own, since the event carries none per group.
 
 ### A level belongs to one light, never to a group
 

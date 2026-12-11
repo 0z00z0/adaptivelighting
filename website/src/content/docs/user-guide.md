@@ -209,9 +209,16 @@ The page has:
   that entity out of this room, and the exclusions are listed so you can put one back. *Not right?
   Pick by hand* replaces the automatic choice for one list at a time. At the bottom sit *Set this
   room up again* and *Remove this room*; each says what it costs before you press it.
+- **Light groups** — lamps lit by sensors of their own, such as a reading lamp that movement at
+  the door should not light. *New group* opens a name, the room's lamps and its motion sensors;
+  *Save group* stays greyed until the group has a name, a lamp and a sensor, and a lamp already in
+  another group cannot be ticked. Each group says *lit* or *off*. A group lamp that has left the room
+  shows as *not in room*; *Edit* and its **×** take it out. A room lit only by a group counts as lit
+  on the dashboard.
 - **What happened here** — the log, filtered to this room.
 
-Changes on a room page apply about a second after you make them; there is no save button. A
+Changes on a room page apply about a second after you make them; there is no save button, except
+*Save group* for a group being edited. A
 switched-off room's page is short, and offers to turn the room on.
 
 ## 6. Find out why a light did not come on

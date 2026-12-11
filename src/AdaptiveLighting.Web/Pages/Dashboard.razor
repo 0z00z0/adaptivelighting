@@ -177,7 +177,7 @@ else
 						{
 							<a class="lane" href="@HouseView.RoomHref(lane.AreaId)" title="@_model.LaneTitle(lane)" @key="lane.Key">
 								<span class="lane-name">
-									<StateChip State="lane.Latest.State" Kelvin="lane.Latest.ColorTempKelvin" Bare="true" IsLeadIn="@(lane.Latest.IsLeadIn ?? false)" IsOff="@StateGlyph.IsOffByLevel(lane.Latest)" />
+									<StateChip State="BoardView.DrawnState(lane.Latest)" Kelvin="lane.Latest.ColorTempKelvin" Bare="true" IsLeadIn="@(lane.Latest.IsLeadIn ?? false)" IsOff="@StateGlyph.IsOffByLevel(lane.Latest)" />
 									<span class="lane-room">@lane.Name</span>
 									@if (DashboardPageModel.HasWarning(lane.Latest))
 									{
@@ -235,7 +235,7 @@ else
 						@foreach (BoardLane lane in resting)
 						{
 							<a class="quiet-chip" href="@HouseView.RoomHref(lane.AreaId)" title="@_model.LaneTitle(lane)" @key="lane.Key">
-								<StateChip State="lane.Latest.State" Kelvin="lane.Latest.ColorTempKelvin" Bare="true" IsLeadIn="@(lane.Latest.IsLeadIn ?? false)" IsOff="@StateGlyph.IsOffByLevel(lane.Latest)" />
+								<StateChip State="BoardView.DrawnState(lane.Latest)" Kelvin="lane.Latest.ColorTempKelvin" Bare="true" IsLeadIn="@(lane.Latest.IsLeadIn ?? false)" IsOff="@StateGlyph.IsOffByLevel(lane.Latest)" />
 								@lane.Name
 								@if (DashboardPageModel.HasWarning(lane.Latest))
 								{
