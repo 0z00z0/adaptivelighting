@@ -9,6 +9,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="MSTest" Version="3.6.3" />
     <PackageReference Include="Microsoft.Reactive.Testing" Version="6.1.0" />
+    <!-- The real runtime, so the connection runner is measured against what NetDaemon does on each connect. -->
+    <PackageReference Include="NetDaemon.Runtime" Version="26.36.0" />
   </ItemGroup>
 
   <ItemGroup>

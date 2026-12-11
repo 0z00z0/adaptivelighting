@@ -64,10 +64,10 @@ else
 			@if (!Model.HomeAssistantIsAnswering)
 			{
 				<span class="info-line">
-					<strong>Waiting for Home Assistant</strong>
+					<strong>@Model.WaitingTitle</strong>
 					<Info Label="Waiting" Severity="InfoSeverity.Bad">
 						The pickers below have nothing to offer until it answers. Ids can still be typed by hand; they are
-						not checked against Home Assistant if saved now.
+						not checked against Home Assistant if saved now. This clears by itself once it answers.
 					</Info>
 				</span>
 			}
@@ -201,7 +201,11 @@ else
 		// The shared model opens on the rooms; this page opens on the house.
 		if (HousePageModel.Resolve(SectionQuery) is null)
 			_model.Show(HouseSection.House);
+
+		Engine.HomeAssistantChanged += RefreshCatalog;
 	}
+
+	private void RefreshCatalog() => _ = InvokeAsync(Model.RefreshCatalog);
 
 	private async Task ConfirmLeave(LocationChangingContext context)
 	{
@@ -220,6 +224,7 @@ else
 		if (_model is null)
 			return;
 
+		Engine.HomeAssistantChanged -= RefreshCatalog;
 		_model.Changed -= Redraw;
 		_model.Dispose();
 	}

@@ -12,6 +12,9 @@ against each other.
 
 ## [Unreleased]
 
+- "Waiting for Home Assistant" on the house page clears by itself once Home Assistant is back; an open house or room page re-reads its pickers on reconnect, in both designs, without a reload.
+- The house page says "Home Assistant is starting" while Home Assistant answers but has not finished starting.
+- The connection to Home Assistant is tried every 5 s, each attempt given up after 15 s, instead of NetDaemon's wait that grows to 80 s; an outage logs one line, not one per attempt. A house gets this from `AddAdaptiveLighting`, which must come after `UseNetDaemonRuntime`.
 - Each room tile on the dashboard shows its day in both designs: the brightness its lamps reported over the last 24 hours, the level planned for the next 6 hours as a dashed line, a band for the colour temperature, the lowest and highest value, and marks at now, midnight and noon. The (i) beside *Rooms* explains the lines. The Web design gains a *Rooms* section of tiles to carry it.
 - House modes: a line under *Set by* names the mode in force, what set it (Home Assistant, adaptive lighting, adaptive lighting after no movement, or the entity holding it) and since when, with a yellow (i) when nothing will end that mode by itself.
 - House modes: each option shows only the settings its kind uses; a value its kind does not use stays stored. *Reset on movement* is never, any motion sensor or specific sensors, the delay reads "Do not reset during the first 15 min after changing to this mode" with presets and a stepper, and *Switch to this mode after no movement* is off or after a time with presets.

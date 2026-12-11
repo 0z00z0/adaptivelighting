@@ -154,7 +154,15 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 		// beat alone redraws only what listens to it; the rest of the page waits for a value to actually move.
 		_ticker = Observable.Interval(TimeSpan.FromSeconds(1))
 			.SubscribeSafe(beat => Beat(), _logger);
+
+		_engine.HomeAssistantChanged += OnHomeAssistantChanged;
 	}
+
+	private void OnHomeAssistantChanged() => OnRenderThread(() =>
+	{
+		LoadCatalog();
+		Refresh();
+	});
 
 	private void Beat() => _ = _dispatch(() =>
 	{
@@ -1752,6 +1760,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 		}
 		finally
 		{
+			_engine.HomeAssistantChanged -= OnHomeAssistantChanged;
 			_saveCts?.Dispose();
 			_subscription?.Dispose();
 			_ticker?.Dispose();

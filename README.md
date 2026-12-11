@@ -131,8 +131,9 @@ app.UseAdaptiveLighting();          // assets, antiforgery, the Blazor endpoint
 
 Optionally `builder.Host.UseIsoTimestampLogging()` — chained **after** your host's own logging call, because it replaces that logger rather than adjusting it.
 
-Two constraints:
+Three constraints:
 
+- **`AddAdaptiveLighting()` replaces NetDaemon's connection runner** with one that retries every 5 s, so call it *after* `UseNetDaemonRuntime()`.
 - **`UseAdaptiveLighting()` calls `UseAntiforgery()`**, so install any middleware that isolates a port *before* it.
 - **The package owns the process's only root Blazor component.** A second one in the same service container is an `AmbiguousMatchException` on every request to every port; give it its own container and its own Kestrel.
 

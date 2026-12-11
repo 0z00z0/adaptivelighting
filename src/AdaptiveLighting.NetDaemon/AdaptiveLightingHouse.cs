@@ -7,8 +7,11 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+
+using NetDaemon.Client;
 
 namespace AdaptiveLighting.NetDaemon;
 
@@ -41,7 +44,7 @@ public static class AdaptiveLightingHouse
 	public const int DefaultPort = 10000;
 
 	/// <summary>Registers the engine, the UI and the hosting it needs, to be paired with <see cref="UseAdaptiveLighting"/>.</summary>
-	/// <remarks>Call before <c>builder.Build()</c>; ordering against other registrations does not matter.</remarks>
+	/// <remarks>Call after <c>UseNetDaemonRuntime</c> and before <c>builder.Build()</c>: it replaces NetDaemon's connection runner.</remarks>
 	public static WebApplicationBuilder AddAdaptiveLighting(
 		this WebApplicationBuilder builder,
 		AdaptiveLightingHouseOptions? options = null)
@@ -50,6 +53,8 @@ public static class AdaptiveLightingHouse
 
 		builder.Services.AddLightingWeb();
 		builder.Services.AddSingleton<ILogLevelControl, SerilogLevelControl>();
+		builder.Services.RemoveAll<IHomeAssistantRunner>();
+		builder.Services.AddSingleton<IHomeAssistantRunner, SteadyHomeAssistantRunner>();
 		builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 		// Static web assets are wired up automatically only in Development. Without this the class library's
