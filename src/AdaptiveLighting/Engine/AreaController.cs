@@ -433,6 +433,61 @@ public sealed class AreaController : IDisposable
 		}
 	}
 
+	/// <summary>The room's bulbs and what its schedule holds from now until <paramref name="until"/>.</summary>
+	public RoomPlan Plan(DateTimeOffset until)
+	{
+		lock (_gate)
+		{
+			DateTimeOffset now = _scheduler.Now;
+			List<string> lamps = [.. _fanOut.Leaves];
+			List<IReadOnlyList<(DateTimeOffset At, List<LightCommand> Leaves)>?> parts = [LeafCommandsAhead(now, until)];
+
+			foreach (GroupPart group in _groups)
+			{
+				lamps.AddRange(group.Controller._fanOut.Leaves);
+				parts.Add(group.Controller.LeafCommandsAhead(now, until));
+			}
+
+			if (parts[0] is not { } room || parts.Any(part => part is null))
+				return new RoomPlan(lamps, null);
+
+			// Groups share the room's calculator and house state, so step i is the same instant in every part.
+			List<PlannedLevel> ahead = new(room.Count);
+			for (int index = 0; index < room.Count; index++)
+			{
+				List<LightCommand> all = [.. parts.SelectMany(part => part![index].Leaves)];
+				if (all.Count == 0)
+					continue;
+
+				List<int> kelvin = [.. all.Where(command => command.On && command.ColorTempKelvin is not null).Select(command => command.ColorTempKelvin!.Value)];
+
+				ahead.Add(new PlannedLevel(
+					room[index].At,
+					all.Average(command => command.On ? command.BrightnessPct ?? 100 : 0),
+					kelvin.Count > 0 ? (int)Math.Round(kelvin.Average()) : null));
+			}
+
+			return new RoomPlan(lamps, ahead);
+		}
+	}
+
+	private List<(DateTimeOffset At, List<LightCommand> Leaves)>? LeafCommandsAhead(DateTimeOffset from, DateTimeOffset to)
+	{
+		if (_targets.Ahead(from, to, _house) is not { } steps)
+			return null;
+
+		List<(DateTimeOffset, List<LightCommand>)> commands = new(steps.Count);
+
+		foreach ((DateTimeOffset at, AreaTargets targets) in steps)
+		{
+			LightCommand room = _targets.TargetCommand(targets.Room, 1.0);
+			commands.Add((at, [.. _fanOut.Leaves.Select(leaf => _fanOut.Floored(leaf,
+				targets.Lights.TryGetValue(leaf, out LightTarget? own) ? _targets.TargetCommand(own, 1.0) : room))]));
+		}
+
+		return commands;
+	}
+
 	/// <summary>Why a level test cannot run here, or <c>null</c> when one can.</summary>
 	public string? LevelTestRefusal()
 	{
