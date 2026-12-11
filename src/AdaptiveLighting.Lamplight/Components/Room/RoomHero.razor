@@ -14,8 +14,8 @@
 				  ShowStatus="false"
 				  Word="@(Model.IsLightOn ? "ON" : "OFF")"
 				  WordKind="@(Model.IsLightOn ? "on" : "off")"
-				  Options="@LightOptions"
-				  Current="@(Model.IsLightOn ? 0 : 1)"
+				  Options="@(Model.IsPartiallyOn ? PartialOptions : LightOptions)"
+				  Current="@(Model.IsLightOn || Model.IsPartiallyOn ? 0 : 1)"
 				  OnSelect="OnLightSelect">
 				<Help>@Model.LightTitle</Help>
 			</Pair>
@@ -85,6 +85,8 @@
 	public RoomPageModel Model { get; set; } = default!;
 
 	private static readonly IReadOnlyList<string> LightOptions = ["Light on", "Light off"];
+
+	private static readonly IReadOnlyList<string> PartialOptions = ["Partially on", "Light off"];
 
 	private string? LampStyle => LampPaint.Style(Model.Lamp.IsLit, Model.Lamp.BrightnessPct, Model.Lamp.Kelvin);
 
