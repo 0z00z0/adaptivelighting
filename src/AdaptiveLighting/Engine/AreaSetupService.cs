@@ -93,8 +93,8 @@ public static class AreaSetupService
 	}
 
 	/// <summary>Carries <paramref name="plan"/> out on <paramref name="config"/>, in memory.</summary>
-	// A rebuilt area is replaced by a fresh proposal. AreaId, Enabled, Levels and LightLevels survive because
-	// discovery does not produce them. Areas outside the plan keep their instance, so a document with no rebuilds
+	// A rebuilt area is replaced by a fresh proposal. AreaId, Enabled, Levels, LightLevels and Groups survive
+	// because discovery does not produce them. Areas outside the plan keep their instance, so a document with no rebuilds
 	// serialises unchanged. The document may be newer than the one Plan read, so the duplicate check runs again.
 	public static void Apply(AdaptiveLightingConfig config, SetupPlan plan)
 	{
@@ -111,13 +111,14 @@ public static class AreaSetupService
 			if (existing.AreaId is not { Length: > 0 } areaId || !rebuilding.Contains(areaId))
 				continue;
 
-			// Enabled, Levels and LightLevels survive, which is why none of them is counted as a loss.
+			// What survives here is never counted as a loss.
 			AreaConfig fresh = new()
 			{
 				AreaId = areaId,
 				Enabled = existing.Enabled,
 				Levels = existing.Levels,
-				LightLevels = existing.LightLevels
+				LightLevels = existing.LightLevels,
+				Groups = existing.Groups
 			};
 			AreaAutoDiscovery.ApplyRole(fresh);
 
@@ -183,8 +184,8 @@ public static class AreaSetupService
 		+ (area.TreatAutomationsAsManual is not null ? 1 : 0)
 		+ (area.ExcludeEntities?.Count ?? 0);
 
-	// The only copy of this count, pinned against the model by a reflection test. Enabled and Levels are absent
-	// because both survive a rebuild.
+	// The only copy of this count, pinned against the model by a reflection test. Enabled, Levels and Groups are
+	// absent because they survive a rebuild.
 	public static int OverrideCount(AreaConfig area) =>
 		(area.VacancyTimeoutSeconds is not null ? 1 : 0) + (area.PreOffSeconds is not null ? 1 : 0)
 		+ (area.PreOffBrightnessFactor is not null ? 1 : 0) + (area.OverrideDurationMinutes is not null ? 1 : 0)

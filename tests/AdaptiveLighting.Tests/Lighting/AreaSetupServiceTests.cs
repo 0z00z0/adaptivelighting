@@ -199,6 +199,33 @@ public sealed class AreaSetupServiceTests
 	}
 
 	[TestMethod]
+	public void A_Rebuild_Keeps_The_Rooms_Light_Groups()
+	{
+		House house = Build("stue");
+		LightGroupConfig group = new()
+		{
+			Id = "group_001",
+			Name = "Reading corner",
+			Lights = ["light.stue_tak"],
+			MotionSensors = ["binary_sensor.stue_motion"]
+		};
+
+		AdaptiveLightingConfig config = Document(new AreaConfig { AreaId = "stue", Groups = [group] });
+
+		AreaSetupService.Apply(config, Plan(config, house, "stue"));
+
+		List<LightGroupConfig>? groups = config.Areas.Single().Groups;
+
+		Assert.IsNotNull(groups, "the room's light groups are gone");
+		LightGroupConfig after = groups.Single();
+
+		Assert.AreEqual("group_001", after.Id);
+		Assert.AreEqual("Reading corner", after.Name);
+		CollectionAssert.AreEqual(new[] { "light.stue_tak" }, after.Lights);
+		CollectionAssert.AreEqual(new[] { "binary_sensor.stue_motion" }, after.MotionSensors);
+	}
+
+	[TestMethod]
 	public void A_Rebuild_Carries_The_Switch_Through_Whatever_It_Said()
 	{
 		House house = Build("stue", "gang", "bad");
@@ -316,19 +343,19 @@ public sealed class AreaSetupServiceTests
 	{
 		House house = Build("stue");
 
-		// Everything a rebuild can take. AreaId, Enabled and Levels are what it gives back, so they are not
-		// losses; Id belongs only to a room without an area, which is never rebuilt.
-		IReadOnlyList<PropertyInfo> destructible =
+		// Everything a rebuild can take. Survivors are what it gives back, so they are not losses; Id belongs only
+		// to a room without an area, which is never rebuilt.
+		IReadOnlyList<PropertyInfo> writable =
 		[.. typeof(AreaConfig)
 			.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-			.Where(property => property.CanWrite)
-			.Where(property => property.Name is not
-				(nameof(AreaConfig.AreaId) or nameof(AreaConfig.Enabled) or nameof(AreaConfig.Levels)
-					or nameof(AreaConfig.LightLevels) or nameof(AreaConfig.Id)))];
+			.Where(property => property.CanWrite && property.Name != nameof(AreaConfig.AreaId))];
+		IReadOnlyList<PropertyInfo> destructible =
+		[.. writable.Where(property => !Survivors.Contains(property.Name) && property.Name != nameof(AreaConfig.Id))];
+		IReadOnlyList<PropertyInfo> surviving = [.. writable.Where(property => Survivors.Contains(property.Name))];
 
 		AreaConfig before = new() { AreaId = "stue" };
 
-		foreach (PropertyInfo property in destructible)
+		foreach (PropertyInfo property in destructible.Concat(surviving))
 			property.SetValue(before, FilledValueFor(property));
 
 		AdaptiveLightingConfig config = Document(before);
@@ -342,6 +369,11 @@ public sealed class AreaSetupServiceTests
 			destructible.Count, destructible.Count(property => property.GetValue(after) is null),
 			"a rebuild replaces the room, so every field it carried is gone — 'stue' names no role, so nothing is "
 			+ "guessed back in. A field that now survives is one the plan must stop counting as a loss.");
+
+		Assert.AreEqual(Survivors.Count, surviving.Count, "every survivor is a property the model still has");
+
+		foreach (PropertyInfo property in surviving)
+			Assert.AreEqual(property.GetValue(before), property.GetValue(after), $"{property.Name} survives the rebuild");
 
 		// Every entity list holds one id, so each destroyed field is worth one count: a name, an entity, a setting.
 		int warned = rebuild.PinnedEntityCount + rebuild.OverrideCount + (rebuild.HasCustomName ? 1 : 0);
@@ -635,7 +667,19 @@ public sealed class AreaSetupServiceTests
 		nameof(AreaConfig.Levels),
 
 		// And what single lights inside the room state, for both of those reasons.
-		nameof(AreaConfig.LightLevels)
+		nameof(AreaConfig.LightLevels),
+
+		// Lamps and their own sensors, not a setting, and it survives the rebuild.
+		nameof(AreaConfig.Groups)
+	};
+
+	/// <summary>What a rebuild carries from the old room into the new one, besides its area id.</summary>
+	private static readonly HashSet<string> Survivors = new(StringComparer.Ordinal)
+	{
+		nameof(AreaConfig.Enabled),
+		nameof(AreaConfig.Levels),
+		nameof(AreaConfig.LightLevels),
+		nameof(AreaConfig.Groups)
 	};
 
 	/// <summary>The per-room settings, read off the model.</summary>
@@ -657,7 +701,18 @@ public sealed class AreaSetupServiceTests
 	{
 		Type type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
 
-		return type == typeof(List<string>) ? new List<string> { "light.one" } : SampleFor(property);
+		if (type == typeof(List<string>))
+			return new List<string> { "light.one" };
+
+		// A list of records, such as light groups or levels: one default element.
+		if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
+		{
+			System.Collections.IList list = (System.Collections.IList)Activator.CreateInstance(type)!;
+			list.Add(Activator.CreateInstance(type.GetGenericArguments()[0]));
+			return list;
+		}
+
+		return SampleFor(property);
 	}
 
 	/// <summary>Any non-null value of the property's type, so a fixture can fill every setting in.</summary>
