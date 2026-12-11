@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.5] - 2026-12-11
+
 - The house page shows when the engine is leaving the time-of-day select or the house-mode select alone because something else keeps setting it back: a yellow (i) beside the select's label, in both designs, whose panel names the select and says lighting waits and tries again later.
 
 ## [2026.12.4] - 2026-12-11
