@@ -20,6 +20,9 @@
 		@(Model.AddingRoom ? "Cancel" : "Add a room")
 	</button>
 	<button type="button" @onclick="Model.OpenSetupForEveryRoom" disabled="@(!Model.CanSetUpAgain)">Set up rooms again</button>
+	<span class="info-host">
+		<InfoPopover Label="Set up rooms again"><SetupAgainEffectsList /></InfoPopover>
+	</span>
 	<button type="button" @onclick="Model.ReloadFromHomeAssistant" disabled="@(!Model.CanReloadFromHomeAssistant)">Reload from Home Assistant</button>
 	<span class="info-host">
 		<InfoPopover Label="Reload from Home Assistant">
@@ -40,7 +43,7 @@
 	<p class="hint info-host">
 		<span class="info-line">
 			Setting up again needs Home Assistant
-			<InfoPopover Label="Set up rooms again">Each room is rebuilt from what the registry says right now.</InfoPopover>
+			<InfoPopover Label="Set up rooms again"><SetupAgainEffectsList /></InfoPopover>
 		</span>
 	</p>
 }

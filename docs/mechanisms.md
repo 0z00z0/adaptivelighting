@@ -926,6 +926,8 @@ lamp holds that group only, and each set counts down, dims and goes off on its o
   `ValidationContext.LeavesOf`. The resolver also refuses a room where a group lamp is reached only through a light
   group left with the room, or where such a light group reaches a grouped bulb: either way the room's movement would
   light a group lamp. A group lamp no longer in the room is an orphan: kept in the document, commanded by nobody.
+- **"Set up rooms again" keeps a room's groups**, as it keeps its levels: discovery cannot re-supply either. A group
+  lamp the rebuilt room no longer holds becomes an orphan.
 - **A room scene is not declared to a group.** A scene naming a group lamp reads to that group as a change by
   somebody else, so the group holds the lamp and lets it go off when the hold ends.
 - **The room publishes one report.** A group's report updates the room's `Groups` and is published under the room's
@@ -2108,6 +2110,13 @@ The room page's "Set up rooms again" is scoped to that room for the same reason.
 proposes every unconfigured area it finds, whatever scope it is given, so the plan is stripped of `NewAreas`
 before the panel sees it — the warning a person reads then matches what confirming does. Adopting rooms
 elsewhere in the house belongs to Configuration → Areas and to the first-run board.
+
+**What a rebuild resets and keeps is one list, `SetupAgainEffects`**, shown in the confirmation dialog and in every
+(i) beside a set-up-again button. Each line names the `AreaConfig` properties it stands for, and
+`SetupAgainEffectsTests` fills every property, applies a rebuild and checks each against its line, so the list fails
+a test when `AreaSetupService.Apply` starts or stops keeping something. Kept: the switch, `Levels`, `LightLevels`,
+`Groups`; outside the room, lamp minimums, unticked rooms, periods and house settings. Everything else on the room
+goes, the name included. Lamplight has no set-up-again action.
 
 ### Room level overrides: the read path and the write path ask different questions
 

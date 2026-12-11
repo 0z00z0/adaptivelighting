@@ -1482,7 +1482,7 @@ select.cell.wide {
 }
 
 /* ---- setting rooms up again ----
-   An inline panel, not a modal: it is a preview, and the rooms it talks about are on the page behind it.
+   The pick step is an inline panel; only the confirmation is modal.
    Accent-edged because it is a step in a flow, not a resting part of the page. */
 
 .setup-panel {
@@ -1527,6 +1527,47 @@ select.cell.wide {
 
 .setup-losses .hint {
 	display: block;
+}
+
+.setup-dialog-scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.setup-dialog {
+	position: fixed;
+	z-index: 61;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: min(32rem, calc(100vw - 2rem));
+	max-height: calc(100vh - 2rem);
+	overflow-y: auto;
+	margin: 0;
+	border-left: 3px solid var(--accent);
+	box-shadow: var(--shadow-float);
+}
+
+.setup-dialog:focus {
+	outline: none;
+}
+
+/* Reset and not changed, in the confirmation and inside an (i) panel alike. */
+.setup-effects {
+	display: block;
+}
+
+.setup-effects-head {
+	display: block;
+	font-weight: 600;
+	margin-top: 0.4rem;
+}
+
+.setup-effects ul {
+	margin: 0.15rem 0 0.4rem;
+	padding-left: 1.2rem;
 }
 
 /* The areas Home Assistant has that never qualify, one line each, folded shut by default. */

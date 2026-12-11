@@ -253,8 +253,9 @@ are ready.
 **Areas** — your rooms, by floor, each with a switch and a way into its page. *Add a room* offers
 the Home Assistant areas that do not have one yet; it arrives switched off. *Set up rooms again*
 rebuilds chosen rooms from what Home Assistant knows right now, and warns first, per room, about
-what each one loses. Two things always survive a rebuild: which area the room is, and whether it is
-switched on.
+what each one loses. A rebuild resets the chosen lamps and sensors, blockers, scenes, excluded
+entities, the room's name and its settings. It keeps whether the room is switched on, its levels per
+period and lamp, its light groups, lamp minimums, rooms not ticked, periods and house settings.
 
 **Schedule** — how bright and how warm the lights are through the day, as periods on a daylight
 chart that shows the year at a glance.
