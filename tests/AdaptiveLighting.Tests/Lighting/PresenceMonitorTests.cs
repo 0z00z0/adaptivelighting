@@ -45,6 +45,26 @@ public sealed class PresenceMonitorTests
 		CollectionAssert.AreEqual(new[] { PresenceEvent.EveryoneLeft }, events);
 	}
 
+	// A person Home Assistant does not know is no evidence that anybody left.
+	[TestMethod]
+	public void An_Unknown_Person_Never_Empties_The_House()
+	{
+		(TestScheduler scheduler, FakeHaContext ha) = Fixture();
+		ha.SetState("person.a", "home");
+
+		using PresenceMonitor alone = new(
+			ha, scheduler, new GlobalConfig { Persons = ["person.ghost"], AwayDebounceMinutes = 5 }, NullLogger.Instance);
+		alone.Start();
+		Assert.IsTrue(alone.IsAnyoneHome, "with nobody known, the house counts as home");
+
+		using PresenceMonitor beside = new(
+			ha, scheduler, new GlobalConfig { Persons = ["person.ghost", "person.a"], AwayDebounceMinutes = 5 }, NullLogger.Instance);
+		beside.Start();
+
+		ha.Trigger("person.a", "not_home");
+		Assert.IsFalse(beside.IsAnyoneHome, "a known person leaving still empties the house");
+	}
+
 	/// <summary>Hands the test the debounce callback, so it can be run by hand as a scheduler thread would.</summary>
 	private sealed class DebounceCapturingScheduler(IScheduler inner) : IScheduler
 	{

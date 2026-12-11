@@ -266,7 +266,7 @@ public sealed class RoomPageModelTests
 		Assert.AreEqual(0, healthy.SensorWarnings.Count, "a room whose sensors all answer and move has nothing to say");
 		healthy.Dispose();
 
-		// Discovered, not listed in the document: the engine drops it at resolution, so only this warning shows it.
+		// Discovered, not listed in the document: the engine keeps it and reads it as no motion, so only this warning shows it.
 		_ha.SetStateReportedAt("binary_sensor.stue_motion_b", "unavailable", recently, SensorAttributes("Motion B", "motion"));
 		_ha.SetStateReportedAt("sensor.stue_lux_a", "120", DateTimeOffset.Now.AddHours(-25), SensorAttributes("Lux A", "illuminance"));
 
@@ -276,7 +276,7 @@ public sealed class RoomPageModelTests
 
 		SensorWarning motion = silent.SensorWarnings.Single(warning => warning.Kind == SensorWarningKind.MotionUnavailable);
 		CollectionAssert.AreEqual(new[] { "Motion B" }, motion.Names.ToArray(), "only the dead sensor is named");
-		Assert.IsFalse(silent.Resolved!.MotionSensors.Contains("binary_sensor.stue_motion_b"), "the engine does not see it");
+		Assert.IsTrue(silent.Resolved!.MotionSensors.Contains("binary_sensor.stue_motion_b"), "the engine keeps it, to hear it when it answers");
 
 		SensorWarning light = silent.SensorWarnings.Single(warning => warning.Kind == SensorWarningKind.LightNotChanging);
 		CollectionAssert.AreEqual(new[] { "Lux A" }, light.Names.ToArray(), "a sensor that kept one state for 25 hours is named");

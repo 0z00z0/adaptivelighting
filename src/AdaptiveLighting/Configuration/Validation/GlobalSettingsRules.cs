@@ -38,9 +38,12 @@ internal static class GlobalSettingsRules
 		if (knownEntityIds is null)
 			return;
 
-		foreach ((string? label, string? entityId) in EnumerateGlobalEntities(global))
-			if (!knownEntityIds.Contains(entityId))
-				result.AddError($"Global.{label} refers to '{entityId}', which Home Assistant does not know.");
+		// The select stays an error: unreadable from the start, the house would run as Normal whatever mode it is in.
+		if (global.HouseMode?.Entity is { Length: > 0 } houseMode && !knownEntityIds.Contains(houseMode))
+			result.AddError($"Global.HouseMode.Entity refers to '{houseMode}', which Home Assistant does not know.");
+
+		foreach (string person in global.Persons.Where(person => !knownEntityIds.Contains(person)))
+			result.AddWarning($"Global.Persons names '{person}', which Home Assistant does not know. It is left out of who is home; with nobody known, the house counts as home.");
 
 		// Never an error: the engine fails open on an unreadable kill switch, so a missing one cannot darken the
 		// house, and the built-in switch may simply not be visible to the standalone web host yet.
@@ -135,15 +138,6 @@ internal static class GlobalSettingsRules
 			result.AddWarning(
 				$"Global.IncludeLabel is '{include}', which nothing in Home Assistant carries — with it set and unmatched, "
 				+ "no room finds a light to manage. Clear it to manage every light discovery finds, or label the lights in Home Assistant.");
-	}
-
-	private static IEnumerable<(string Label, string EntityId)> EnumerateGlobalEntities(GlobalConfig global)
-	{
-		foreach (string person in global.Persons)
-			yield return (nameof(GlobalConfig.Persons), person);
-
-		if (global.HouseMode?.Entity is { Length: > 0 } houseMode)
-			yield return ($"{nameof(GlobalConfig.HouseMode)}.{nameof(HouseModeConfig.Entity)}", houseMode);
 	}
 
 	/// <summary>The house names an outdoor lux sensor and nothing reads it, or a room follows a sensor the house does not name.</summary>

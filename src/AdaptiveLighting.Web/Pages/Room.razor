@@ -50,6 +50,16 @@ else
 		<RoomHeader Model="@_model" GlowStyle="@GlowStyle" RingStyle="@RingStyle" CountdownTitle="@CountdownTitle" />
 	</TickRegion>
 
+	@if (_model.RoomFailure is { } broken)
+	{
+		<div class="notice bad info-host">
+			<span class="info-line">
+				<strong>This room failed</strong>
+				<InfoPopover Label="Failed" Severity="InfoSeverity.Bad">@broken</InfoPopover>
+			</span>
+		</div>
+	}
+
 	@* A refused save stays until it is resolved: until then the file on disk is not what is on screen. *@
 	@if (_model.Failure is { } failure)
 	{
@@ -76,7 +86,7 @@ else
 			</div>
 		</div>
 	}
-	else if (_model.AreaError is { } mine)
+	else if (_model.AreaError is { } mine && _model.RoomFailure is null)
 	{
 		@* An area-level error costs this room, not the save. *@
 		<div class="notice warn info-host">

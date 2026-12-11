@@ -548,11 +548,12 @@ public sealed class AreaEntityResolver
 			.Distinct(StringComparer.Ordinal)
 			.ToList();
 
-		return PreferGroups(areaId, WithoutDarkGroups(areaId, candidates), GroupRules.Lights, id => id.HasDomain(LightDomain));
+		return PreferGroups(areaId, WithoutDarkGroups(areaId, candidates, GroupRules.Lights), GroupRules.Lights,
+			id => id.HasDomain(LightDomain));
 	}
 
-	// An unavailable HA group has no entity_id attribute; beside dark bulbs it may be theirs and command them twice.
-	private List<string> WithoutDarkGroups(string areaId, List<string> candidates)
+	// An unavailable HA group has no entity_id attribute; beside dark members it may be theirs and count them twice.
+	private List<string> WithoutDarkGroups(string areaId, List<string> candidates, GroupRules rules)
 	{
 		if (!candidates.Any(id => IsSilent(id) && HasDevice(id)))
 			return candidates;
@@ -561,9 +562,9 @@ public sealed class AreaEntityResolver
 
 		if (held.Count > 0)
 			_logger.LogInformation(
-				"Area '{Area}': {Held} is unavailable and has no device, so it may be a light group whose bulbs are here and "
-				+ "unavailable too. Those bulbs are used on their own until the room is next built.",
-				areaId, string.Join(", ", held));
+				"Area '{Area}': {Held} is unavailable and has no device, so it may be a {Kind} group whose {Members} are here "
+				+ "and unavailable too. Those {Members} are used on their own until the room is next built.",
+				areaId, string.Join(", ", held), rules.Noun, rules.Members, rules.Members);
 
 		return [.. candidates.Except(held, StringComparer.Ordinal)];
 	}
@@ -573,22 +574,19 @@ public sealed class AreaEntityResolver
 	/// <summary>What one domain's groups are called, and what keeping a group alongside its own members costs there.</summary>
 	// The selection is identical across the three domains; only the wording of the harm differs.
 	// OneEntityPerDevice says whether several entities of this kind on one device are the same thing.
-	// KeepsUnpowered says whether an unavailable or unknown entity still belongs: a lamp does, a sensor does not.
 	private sealed record GroupRules(
 		string Noun,
 		string Members,
 		string DoubleCost,
 		string ReachCost,
-		bool OneEntityPerDevice,
-		bool KeepsUnpowered = false)
+		bool OneEntityPerDevice)
 	{
 		public static readonly GroupRules Lights = new(
 			"light",
 			"bulbs",
 			"commanding both would command those bulbs twice",
 			"Two areas commanding the same bulbs set each other's brightness and switch each other off.",
-			OneEntityPerDevice: true,
-			KeepsUnpowered: true);
+			OneEntityPerDevice: true);
 
 		// The device rule is off here. For a light a device is one lamp, while for motion it is a controller, and a
 		// multi-zone presence sensor exposes genuinely different detection zones on one. Collapsing those blinds
@@ -665,7 +663,7 @@ public sealed class AreaEntityResolver
 			List<string> alone = [.. unclaimed
 				.Where(qualifies)
 				.Where(member => !IsExcluded(member))
-				.Where(member => rules.KeepsUnpowered ? HasState(member) : IsLive(member))];
+				.Where(HasState)];
 
 			_logger.LogWarning(
 				"Area '{Area}': {Kind} group '{Group}' shares {Shared} of its {Members} with {Rivals} while containing neither, "
@@ -673,7 +671,7 @@ public sealed class AreaEntityResolver
 				+ "({Ids}). Nest the groups, or stop them overlapping, to settle it properly.",
 				areaId, rules.Noun, candidate, covers.Count - unclaimed.Count, rules.Members,
 				RivalsOf(kept, coverage, covers), rules.DoubleCost, alone.Count, rules.Members,
-				alone.Count > 0 ? string.Join(", ", alone) : "none; the rest are excluded or unavailable");
+				alone.Count > 0 ? string.Join(", ", alone) : "none; the rest are excluded or have no state");
 
 			kept.AddRange(alone);
 			claimed.UnionWith(covers);
@@ -944,7 +942,8 @@ public sealed class AreaEntityResolver
 	private static string RivalsOf(List<string> kept, Dictionary<string, IReadOnlySet<string>> coverage, IReadOnlySet<string> covers) =>
 		string.Join(", ", kept.Where(id => coverage.TryGetValue(id, out IReadOnlySet<string>? theirs) && theirs.Overlaps(covers)));
 
-	// A disabled registry row has no state. Unavailable stays: an unpowered lamp is still the room's.
+	// A disabled registry row has no state. Unavailable stays, lamp or sensor: rooms are rebuilt on every reconnect,
+	// so dropping one offline then leaves the room without it until the next save.
 	private bool HasState(string entityId)
 	{
 		if (_ha.GetState(entityId) is not null)
@@ -954,27 +953,6 @@ public sealed class AreaEntityResolver
 		return false;
 	}
 
-	// Sensors only. One offline at start-up stays out until the next rebuild.
-	private bool IsLive(string entityId)
-	{
-		EntityState? state = _ha.GetState(entityId);
-
-		if (state is null)
-		{
-			_logger.LogDebug("Ignoring {EntityId}: a registry entry with no state is not a device.", entityId);
-			return false;
-		}
-
-		if (string.Equals(state.State, UnavailableState, StringComparison.OrdinalIgnoreCase)
-			|| string.Equals(state.State, UnknownState, StringComparison.OrdinalIgnoreCase))
-		{
-			_logger.LogDebug("Ignoring {EntityId}: {State}.", entityId, state.State);
-			return false;
-		}
-
-		return true;
-	}
-
 	// Every motion source the area yields, groups already preferred over their own members: a group and its
 	// members are the same movement two or three times, each re-arming the vacancy timer.
 	private List<string> DiscoverMotionSensors(string? areaId)
@@ -982,12 +960,13 @@ public sealed class AreaEntityResolver
 		if (areaId is null)
 			return [];
 
-		List<string> candidates = [.. MotionCandidates(areaId).Where(IsLive)];
+		List<string> candidates = [.. MotionCandidates(areaId).Where(HasState)];
 
-		return PreferGroups(areaId, candidates, GroupRules.Motion, id => id.HasDomain(BinarySensorDomain));
+		return PreferGroups(areaId, WithoutDarkGroups(areaId, candidates, GroupRules.Motion), GroupRules.Motion,
+			id => id.HasDomain(BinarySensorDomain));
 	}
 
-	// Everything discovery would take as a motion source, before the live check.
+	// Everything discovery would take as a motion source, before the state check.
 	private IEnumerable<string> MotionCandidates(string areaId)
 	{
 		IReadOnlyList<string> inArea = _registry.EntitiesInArea(areaId);
@@ -1007,8 +986,8 @@ public sealed class AreaEntityResolver
 
 	/// <summary>The room's motion and light-level sensors that read <c>unavailable</c> or <c>unknown</c> now:
 	/// the explicit ones, or else the ones discovery would take but for that reading.</summary>
-	// The engine never sees the discovered ones: IsLive drops them at resolution, so the room runs on the others
-	// and nothing afterwards says a sensor is missing. Lights is always empty.
+	// The engine keeps them and reads them as no motion and no light value, so nothing it publishes says one is
+	// silent. Lights is always empty.
 	public AreaDiscovery DiscoverSilentSensors(AreaConfig area)
 	{
 		ArgumentNullException.ThrowIfNull(area);
@@ -1039,9 +1018,10 @@ public sealed class AreaEntityResolver
 		if (areaId is null)
 			return [];
 
-		List<string> candidates = [.. LuxCandidates(areaId).Where(IsLive)];
+		List<string> candidates = [.. LuxCandidates(areaId).Where(HasState)];
 
-		return PreferGroups(areaId, candidates, GroupRules.Illuminance, IsIlluminance);
+		return PreferGroups(areaId, WithoutDarkGroups(areaId, candidates, GroupRules.Illuminance), GroupRules.Illuminance,
+			IsIlluminance);
 	}
 
 	private IEnumerable<string> LuxCandidates(string areaId) =>

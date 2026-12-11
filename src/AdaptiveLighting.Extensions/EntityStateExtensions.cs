@@ -116,8 +116,8 @@ public static class EntityStateExtensions
 
 	/// <summary>Whether the entity has a state and that state is not <c>unavailable</c>.</summary>
 	/// <remarks>
-	///     Lets <c>unknown</c> through, where <see cref="AsUsableState"/> and the engine's
-	///     <c>AreaEntityResolver.IsLive</c> both drop it. Three predicates, three answers; do not unify them.
+	///     Lets <c>unknown</c> through, where <see cref="AsUsableState"/> drops it and room discovery keeps
+	///     <c>unavailable</c> too. Three predicates, three answers; do not unify them.
 	/// </remarks>
 	public static bool IsAvailable(this EntityState? state) =>
 		state is not null && !string.Equals(state.State, "unavailable", StringComparison.OrdinalIgnoreCase);

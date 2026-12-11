@@ -167,7 +167,7 @@ internal static class HouseModeSectionRules
 			if (!scene.HasDomain("scene"))
 				result.AddError($"HouseMode option '{option.Value}' has Scene '{scene}', which is not a scene entity.");
 			else if (knownEntityIds is not null && !knownEntityIds.Contains(scene))
-				result.AddError($"HouseMode option '{option.Value}' Scene '{scene}' is not known to Home Assistant.");
+				result.AddWarning($"HouseMode option '{option.Value}' Scene '{scene}' is not known to Home Assistant, so entering the mode runs no scene.");
 		}
 
 		// ClampPeriodId is load-bearing only on Sleep, so a dangling id errors only there.
@@ -214,7 +214,7 @@ internal static class HouseModeSectionRules
 				result.AddWarning($"HouseMode option '{option.Value}' ActivateWhileOn includes '{sensor}', which is not an input_boolean, switch or binary_sensor; it cannot turn the mode on.");
 
 			if (knownEntityIds is not null && !knownEntityIds.Contains(sensor))
-				result.AddError($"HouseMode option '{option.Value}' ActivateWhileOn refers to '{sensor}', which Home Assistant does not know.");
+				result.AddWarning($"HouseMode option '{option.Value}' ActivateWhileOn refers to '{sensor}', which Home Assistant does not know, so it never turns the mode on.");
 		}
 
 		// Presence is detected on binary_sensor turn-on, or person/device_tracker moving to home. Nothing else.
@@ -224,7 +224,7 @@ internal static class HouseModeSectionRules
 				result.AddWarning($"HouseMode option '{option.Value}' ResetPresenceSensors includes '{sensor}', which is not a binary_sensor, person or device_tracker; its presence will not reset the mode.");
 
 			if (knownEntityIds is not null && !knownEntityIds.Contains(sensor))
-				result.AddError($"HouseMode option '{option.Value}' ResetPresenceSensors refers to '{sensor}', which Home Assistant does not know.");
+				result.AddWarning($"HouseMode option '{option.Value}' ResetPresenceSensors refers to '{sensor}', which Home Assistant does not know, so it never resets the mode.");
 		}
 	}
 

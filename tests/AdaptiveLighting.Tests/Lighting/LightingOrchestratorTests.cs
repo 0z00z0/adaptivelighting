@@ -1,3 +1,4 @@
+using AdaptiveLighting.Abstractions;
 using AdaptiveLighting.Configuration;
 using AdaptiveLighting.Engine;
 
@@ -778,6 +779,94 @@ public sealed class LightingOrchestratorTests
 		Assert.IsNull(t.Orchestrator.SunMoved(""));
 		Assert.IsNull(t.Orchestrator.SunMoved(null));
 		Assert.IsNotNull(t.Orchestrator.SunMoved(Sun), "a named sun is watched");
+	}
+
+	// ===================== one room's exception costs that room =====================
+
+	private const string Kitchen = "light.kjokken";
+	private const string KitchenMotion = "binary_sensor.kjokken_m";
+
+	private static (LightingOrchestrator Engine, FakeHaContext Ha, FakeLightActuator Actuator, FakeNotifier Notifier) TwoRooms(
+		FakeHaContext ha, IStatePublisher publisher)
+	{
+		ha.SetState(Person, "home");
+		ha.SetState(Stue, "off");
+		ha.SetState(StueMotion, "off");
+		ha.SetState(Kitchen, "off");
+		ha.SetState(KitchenMotion, "off");
+
+		AdaptiveLightingConfig config = new()
+		{
+			Global = new GlobalConfig { Persons = [Person] },
+			Periods = [new TimePeriodConfig { Id = "evening", Name = "evening", Start = "18:00", BrightnessPct = 70, ColorTempKelvin = 2700 }],
+			Areas =
+			[
+				new AreaConfig { Id = "stue", Name = "Stue", Lights = [Stue], MotionSensors = [StueMotion] },
+				new AreaConfig { Id = "kjokken", Name = "Kjokken", Lights = [Kitchen], MotionSensors = [KitchenMotion] }
+			]
+		};
+
+		TestScheduler scheduler = new();
+		scheduler.AdvanceTo(new DateTimeOffset(2026, 1, 15, 20, 0, 0, TimeSpan.Zero).Ticks);
+
+		FakeLightActuator actuator = new();
+		FakeNotifier notifier = new();
+		LightingOrchestrator engine = new(
+			ha, new FakeHaRegistry(), scheduler, config, actuator, publisher, notifier, NullLoggerFactory.Instance);
+
+		engine.Start();
+		return (engine, ha, actuator, notifier);
+	}
+
+	[TestMethod]
+	public void A_Room_That_Throws_While_Being_Built_Fails_Alone()
+	{
+		FakeHaContext ha = new() { FailRead = id => id == Kitchen ? new InvalidOperationException("radio gone") : null };
+
+		(LightingOrchestrator engine, _, FakeLightActuator actuator, FakeNotifier notifier) = TwoRooms(ha, new FakeStatePublisher());
+		ha.FailRead = null;
+
+		CollectionAssert.AreEqual(new[] { "Stue" }, engine.Areas.Select(area => area.Name).ToArray());
+		AreaSetupFault failed = engine.Failures.Single();
+		Assert.AreEqual("kjokken", failed.Key);
+		StringAssert.Contains(failed.Problem, "radio gone");
+		StringAssert.Contains(notifier.Notifications.Single().Message, "Kjokken");
+
+		ha.Trigger(StueMotion, "on");
+		Assert.IsTrue(actuator.Applied.Any(applied => applied.EntityId == Stue), "the other room still lights");
+
+		engine.Dispose();
+	}
+
+	[TestMethod]
+	public void A_Room_That_Throws_While_Starting_Fails_Alone_And_Commands_Nothing()
+	{
+		(LightingOrchestrator engine, FakeHaContext ha, FakeLightActuator actuator, _) =
+			TwoRooms(new FakeHaContext(), new PublisherThatThrowsOnce("Kjokken"));
+
+		CollectionAssert.AreEqual(new[] { "Stue" }, engine.Areas.Select(area => area.Name).ToArray());
+		Assert.AreEqual("kjokken", engine.Failures.Single().Key);
+
+		ha.Trigger(KitchenMotion, "on");
+		Assert.IsFalse(actuator.Applied.Any(applied => applied.EntityId == Kitchen),
+			"a room that failed to start is disposed, not left half-running");
+
+		engine.Dispose();
+	}
+
+	/// <summary>Throws on the first snapshot of one room, as an unexpected fault in its opening report would.</summary>
+	private sealed class PublisherThatThrowsOnce(string room) : IStatePublisher
+	{
+		private bool _thrown;
+
+		public void Publish(AreaSnapshot snapshot)
+		{
+			if (_thrown || snapshot.AreaName != room)
+				return;
+
+			_thrown = true;
+			throw new InvalidOperationException("publish failed");
+		}
 	}
 
 	/// <summary>Captures the warnings the engine writes, across every category, in one shared recorder.</summary>

@@ -63,6 +63,7 @@ public sealed class LightingOrchestrator : IDisposable
 	private readonly BehaviorSubject<HouseState> _house = new(HouseState.Initial);
 	private readonly List<AreaController> _areas = [];
 	private readonly List<SuspectLight> _sharedLights = [];
+	private readonly List<AreaSetupFault> _failures = [];
 	private readonly HashSet<string> _motionSensorUnion = new(StringComparer.OrdinalIgnoreCase);
 
 	// The same sensors split by area id, for a period whose StartsOnMotionAreas names rooms. An area configured
@@ -140,6 +141,9 @@ public sealed class LightingOrchestrator : IDisposable
 	// Settled once in Start and never touched again: which area a light is filed under is a registry fact, and the
 	// engine is rebuilt when the registry changes. Advice only; the engine still commands the bulb from both rooms.
 	public IReadOnlyList<SuspectLight> SharedLights => _sharedLights;
+
+	/// <summary>The switched-on rooms that are not running, each with why: resolution failed or building or starting threw.</summary>
+	public IReadOnlyList<AreaSetupFault> Failures => _failures;
 
 	/// <summary>The house's one latch, or <c>null</c> before <see cref="Start"/>.</summary>
 	// Exposed so a read-only surface asks the same object every area's calculator reads; a fresh one would answer
@@ -235,60 +239,20 @@ public sealed class LightingOrchestrator : IDisposable
 			registry,
 			_config.Global,
 			_loggerFactory.CreateLogger<AreaEntityResolver>());
-		List<AreaSetupFault> failures = [];
 		List<(ResolvedArea Area, string Key)> running = [];
 
 		foreach (AreaConfig areaConfig in _config.Areas)
 		{
-			if (!resolver.TryResolve(areaConfig, _config.Defaults, out ResolvedArea? resolved, out string? error))
+			// One room's exception costs that room. An enabled room is reported; a disabled one stays silent.
+			try
 			{
-				// Labelling the area in HA is as much the owner's act as Enabled: false, so it is no fault.
-				// Checked before the disabled skip, so a disabled area that is also labelled gets this INF line
-				// and the choice is visible without DBG logging switched on.
-				if (resolver.IsExcludedArea(areaConfig.AreaId))
-				{
-					// The stored value is a label id; show the name the owner sees in HA.
-					_logger.LogInformation(
-						"Area {Area} carries the label '{Label}' in Home Assistant and is treated as not there.",
-						areaConfig.DisplayName,
-						LabelMatch.DisplayName(registry.KnownLabels, _config.Global.ExcludeLabel));
-					continue;
-				}
-
-				// An area switched off was never going to be commanded, so failing to resolve is no fault: a
-				// whole-house area holding no lights would otherwise notify on every start.
-				if (!areaConfig.Effective(_config.Defaults).Enabled)
-				{
-					// Every resolver error ends its sentence, so no period before "Not".
-					_logger.LogDebug(
-						"Area {Area} is switched off and does not resolve: {Error} Not counted as a fault.",
-						areaConfig.DisplayName, error);
-					continue;
-				}
-
-				_logger.LogError("Area {Area} could not be set up: {Error}", areaConfig.DisplayName, error);
-
-				failures.Add(new AreaSetupFault(
-					areaConfig.Key,
-					areaConfig.DisplayName,
-					error ?? "It could not be set up."));
-
-				continue;
+				if (BuildRoom(areaConfig, resolver, registry) is { } built)
+					running.Add(built);
 			}
-
-			// An option resetting on presence with no explicit sensor list resets on any of these. Must be complete
-			// before StartHouseMonitors builds the mode monitor.
-			List<string> roomMotion = [.. resolved.MotionSensors.Concat(resolved.Groups.SelectMany(group => group.MotionSensors)).Distinct(StringComparer.Ordinal)];
-			_motionSensorUnion.UnionWith(roomMotion);
-
-			if (_config.Lamps is { Count: > 0 } lamps)
-				resolved = resolved with { MinimumPct = ResolvedArea.MinimumsOf(lamps) };
-
-			if (areaConfig.AreaId is { Length: > 0 } areaId && areaId.Trim() is { Length: > 0 } trimmed)
-				_motionSensorsByArea[trimmed] = roomMotion;
-
-			running.Add((resolved, areaConfig.Key));
-			_areas.Add(BuildArea(resolved, areaConfig, resolver));
+			catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
+			{
+				RoomThrew(areaConfig.Key, areaConfig.DisplayName, areaConfig.Effective(_config.Defaults).Enabled, exception);
+			}
 		}
 
 		ReportSharedLights(running, resolver, registry);
@@ -299,10 +263,89 @@ public sealed class LightingOrchestrator : IDisposable
 		// nobody is away and nothing is paused.
 		PublishHouseState(opening: true);
 
-		foreach (AreaController area in _areas)
-			area.Start();
+		foreach (AreaController area in _areas.ToList())
+		{
+			try
+			{
+				area.Start();
+			}
+			catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
+			{
+				_areas.Remove(area);
+				area.Dispose();
+				RoomThrew(area.RoomKey, area.Name, area.Enabled, exception);
+			}
+		}
 
-		ReportFailures(failures);
+		ReportFailures(_failures);
+	}
+
+	private void RoomThrew(string key, string name, bool enabled, Exception exception)
+	{
+		if (!enabled)
+		{
+			_logger.LogDebug(exception, "Area {Area} is switched off and could not be set up. Not counted as a fault.", name);
+			return;
+		}
+
+		_logger.LogError(exception, "Area {Area} could not be set up and is not running.", name);
+		_failures.Add(new AreaSetupFault(key, name, $"It could not be set up: {exception.Message}"));
+	}
+
+	/// <returns>The resolved room once built, or <c>null</c> when it is excluded, switched off or failed.</returns>
+	private (ResolvedArea Area, string Key)? BuildRoom(AreaConfig areaConfig, AreaEntityResolver resolver, HaAreaRegistry registry)
+	{
+		if (!resolver.TryResolve(areaConfig, _config.Defaults, out ResolvedArea? resolved, out string? error))
+		{
+			// Labelling the area in HA is as much the owner's act as Enabled: false, so it is no fault.
+			// Checked before the disabled skip, so a disabled area that is also labelled gets this INF line
+			// and the choice is visible without DBG logging switched on.
+			if (resolver.IsExcludedArea(areaConfig.AreaId))
+			{
+				// The stored value is a label id; show the name the owner sees in HA.
+				_logger.LogInformation(
+					"Area {Area} carries the label '{Label}' in Home Assistant and is treated as not there.",
+					areaConfig.DisplayName,
+					LabelMatch.DisplayName(registry.KnownLabels, _config.Global.ExcludeLabel));
+				return null;
+			}
+
+			// An area switched off was never going to be commanded, so failing to resolve is no fault: a
+			// whole-house area holding no lights would otherwise notify on every start.
+			if (!areaConfig.Effective(_config.Defaults).Enabled)
+			{
+				// Every resolver error ends its sentence, so no period before "Not".
+				_logger.LogDebug(
+					"Area {Area} is switched off and does not resolve: {Error} Not counted as a fault.",
+					areaConfig.DisplayName, error);
+				return null;
+			}
+
+			_logger.LogError("Area {Area} could not be set up: {Error}", areaConfig.DisplayName, error);
+
+			_failures.Add(new AreaSetupFault(
+				areaConfig.Key,
+				areaConfig.DisplayName,
+				error ?? "It could not be set up."));
+
+			return null;
+		}
+
+		if (_config.Lamps is { Count: > 0 } lamps)
+			resolved = resolved with { MinimumPct = ResolvedArea.MinimumsOf(lamps) };
+
+		AreaController area = BuildArea(resolved, areaConfig, resolver);
+
+		// An option resetting on presence with no explicit sensor list resets on any of these. Must be complete
+		// before StartHouseMonitors builds the mode monitor.
+		List<string> roomMotion = [.. resolved.MotionSensors.Concat(resolved.Groups.SelectMany(group => group.MotionSensors)).Distinct(StringComparer.Ordinal)];
+		_motionSensorUnion.UnionWith(roomMotion);
+
+		if (areaConfig.AreaId is { Length: > 0 } areaId && areaId.Trim() is { Length: > 0 } trimmed)
+			_motionSensorsByArea[trimmed] = roomMotion;
+
+		_areas.Add(area);
+		return (resolved, areaConfig.Key);
 	}
 
 	/// <summary>Every bulb an area will actually put a command on, named the way Home Assistant names it.</summary>

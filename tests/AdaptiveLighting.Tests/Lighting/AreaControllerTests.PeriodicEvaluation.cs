@@ -32,6 +32,22 @@ public sealed partial class AreaControllerTests
 		Assert.AreEqual(0, t.Actuator.Applied.Count, "noticing dusk is not a reason to light an empty room");
 	}
 
+	// NetDaemon's scheduler never runs a periodic job again once it has thrown.
+	[TestMethod]
+	public void A_Tick_That_Throws_Does_Not_Stop_The_Next_One()
+	{
+		AreaFixture t = Build(s => s.Darkness = DarknessSource.Lux);
+
+		t.Ha.FailRead = id => id == Lux ? new InvalidOperationException("sensor read failed") : null;
+		Advance(t, TimeSpan.FromMinutes(1));
+		t.Ha.FailRead = null;
+
+		t.Ha.SetState(Lux, "5000");
+		Advance(t, TimeSpan.FromMinutes(1));
+
+		Assert.AreEqual(false, t.Publisher.Snapshots[^1].IsDark, "the tick after the one that threw still reads the room");
+	}
+
 	// The identical-consecutive guard has to swallow a republish that resolves to the snapshot already published.
 	[TestMethod]
 	public void A_Repeated_Identical_Snapshot_Is_Published_Only_Once()

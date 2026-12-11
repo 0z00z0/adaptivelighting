@@ -545,6 +545,74 @@ public sealed class LightingEngineHostTests
 		host.Dispose();
 	}
 
+	[TestMethod]
+	public void RoomRunOf_Says_Running_Failed_With_Its_Reason_Or_Neither()
+	{
+		FakeHaContext ha = new();
+		ha.SetState("light.lounge", "off");
+		LightingEngineHost host = BuildHost();
+		host.Attach(ha, new FakeHaRegistry(), Clocked());
+
+		AdaptiveLightingConfig config = Roomless();
+		config.Areas =
+		[
+			new AreaConfig { Name = "Lounge", Id = "room_001", Lights = ["light.lounge"] },
+			new AreaConfig { Name = "Broken", Id = "room_002", AreaId = "nope" },
+			new AreaConfig { Name = "Off", Id = "room_003", AreaId = "gone", Enabled = false }
+		];
+
+		SaveResult result = host.Save(config);
+
+		Assert.AreEqual(RoomRun.Running, host.RoomRunOf("room_001").Run);
+		RoomRunState broken = host.RoomRunOf("nope");
+		Assert.AreEqual(RoomRun.Failed, broken.Run);
+		Assert.IsFalse(string.IsNullOrEmpty(broken.Reason));
+		Assert.AreEqual(RoomRunState.NotRunning, host.RoomRunOf("gone"), "a room switched off is no failure");
+		Assert.AreEqual(RoomRunState.NotRunning, host.RoomRunOf("room_999"));
+		CollectionAssert.AreEqual(new[] { "Broken" }, result.Validation.AreaErrors.Select(error => error.AreaName).ToArray(),
+			"and the switched-off room is not called skipped");
+		Assert.IsFalse(ha.Calls.Any(call => call.Domain == "persistent_notification" && call.Data is Dictionary<string, object> data
+			&& (data.GetValueOrDefault("message") as string ?? "").Contains("Off", StringComparison.Ordinal)),
+			"nor named in a notification");
+
+		host.Dispose();
+		Assert.AreEqual(RoomRunState.NotRunning, host.RoomRunOf("room_001"), "nothing runs once the engine is gone");
+	}
+
+	// The engine is told to stop the moment its start throws, or its rooms keep commanding lights while the house
+	// reads as stopped.
+	[TestMethod]
+	public void An_Engine_Whose_Start_Throws_Is_Disposed_And_Commands_Nothing()
+	{
+		FakeHaContext ha = new();
+		ha.SetState("light.lounge", "off");
+		ha.SetState("binary_sensor.lounge_motion", "off");
+		ha.WhenCalled = call =>
+		{
+			if (call.Domain == "persistent_notification")
+				throw new InvalidOperationException("notification failed");
+		};
+
+		LightingEngineHost host = BuildHost();
+		host.Attach(ha, new FakeHaRegistry(), Clocked());
+
+		AdaptiveLightingConfig config = Roomless();
+		config.Areas =
+		[
+			new AreaConfig { Name = "Lounge", Id = "room_001", Lights = ["light.lounge"], MotionSensors = ["binary_sensor.lounge_motion"] },
+			new AreaConfig { Name = "Broken", Id = "room_002", AreaId = "nope" }
+		];
+
+		host.Save(config);
+		Assert.IsFalse(host.IsRunning, "the start threw, so the house reads as stopped");
+
+		ha.Calls.Clear();
+		ha.Trigger("binary_sensor.lounge_motion", "on");
+		Assert.IsFalse(ha.Calls.Any(call => call.Domain == "light"), "and no room of that engine is left running");
+
+		host.Dispose();
+	}
+
 	/// <summary>Re-pointing a room at an area another room already uses.</summary>
 	// Room.razor navigates to the new area only on SaveResult.Written; downgrading this refusal to a warning makes
 	// that guard dead code.	[TestMethod]
