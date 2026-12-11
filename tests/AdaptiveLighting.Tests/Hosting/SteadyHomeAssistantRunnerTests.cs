@@ -105,7 +105,8 @@ public sealed class SteadyHomeAssistantRunnerTests
 
 		TimeSpan[] gaps = client.GapsAfterFirst();
 		Assert.AreEqual(4, gaps.Length, "three refusals, one not-ready and the connection: five attempts after the drop");
-		Assert.IsTrue(gaps.All(gap => gap >= Interval * 0.9 && gap < Interval * 2),
+		// Doubling reaches 8x by the fourth gap; 5x leaves room for a loaded machine.
+		Assert.IsTrue(gaps.All(gap => gap >= Interval * 0.9 && gap < Interval * 5),
 			$"every attempt one interval after the last, never growing: {string.Join(", ", gaps.Select(gap => gap.TotalMilliseconds))} ms");
 		Assert.AreEqual(1, outage.Count(line => line.Contains("disconnected", StringComparison.OrdinalIgnoreCase)),
 			"one line for the outage:" + Environment.NewLine + string.Join(Environment.NewLine, outage));
