@@ -1329,9 +1329,24 @@ room uses now.
 
 No second discoverer exists. The engine commands `ResolvedArea.Lights` only; the room page asks the same resolver
 through `HaCatalog`; `LightingOrchestrator.EntitiesWithAnArea` reads the registry for the shared-lamp audit and
-commands nothing. **A left-out bulb inside a kept Home Assistant light group is still switched**, through the
-group: `WithoutExcluded` filters entries after the group pass, not the group's members. Leave the group out, or
-name the lamps under Specific.
+commands nothing.
+
+**A left-out lamp inside a Home Assistant light group is not switched through it**
+(`AreaEntityResolver.WithoutExcludedLights`). After the group pass, any entry whose leaves reach a left-out lamp
+is replaced by the rest of it, walking membership down:
+
+- A sub-group reaching no left-out lamp stays one entry; any other lamp becomes an entry of its own. A group
+  with no left-out lamp is untouched.
+- A promoted member passes the tests an overlap promotion does: light domain, no exclude label, a state.
+  Unpowered members stay.
+- A group whose lamps are all left out is gone. One of this app's light groups naming a replaced group takes
+  its remaining parts, and a left-out lamp's own levels reach nothing.
+- An unavailable group lists no members and cannot be split. A left-out lamp in the area already holds it back
+  through *WithoutDarkGroups*; where a left-out lamp sits in no area of the room, every unavailable entry with no
+  device and no members is held back until the room is next built, unless it is all the room has. Its lamps are
+  then dark until that rebuild.
+- Motion and light-level groups are not split: `WithoutExcluded` drops whole entries there.
+- The shared-lamp audit follows `ResolvedArea.Lights`, so a lamp left out of one room is no longer shared.
 
 ### Motion sensor batteries
 

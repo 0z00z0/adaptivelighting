@@ -270,9 +270,10 @@ public sealed class AreaEntityResolver
 		}
 
 		// An explicit list bypasses both labels, discovery and the per-room exclude. The rules get no veto.
+		Dictionary<string, List<string>> split = new(StringComparer.OrdinalIgnoreCase);
 		List<string> lights = area.Lights is { Count: > 0 } explicitLights
 			? [.. explicitLights]
-			: WithoutExcluded(DiscoverLights(areaId), area);
+			: WithoutExcludedLights(name, areaId, DiscoverLights(areaId), area, split);
 
 		if (lights.Count == 0)
 		{
@@ -326,7 +327,7 @@ public sealed class AreaEntityResolver
 		foreach (string entry in lights)
 			leaves[entry] = LeavesOf(entry);
 
-		if (!TryResolveGroups(name, area, lights, leaves, out List<ResolvedLightGroup> groups, out error))
+		if (!TryResolveGroups(name, area, lights, leaves, split, out List<ResolvedLightGroup> groups, out error))
 			return false;
 
 		resolved = new ResolvedArea(
@@ -358,6 +359,7 @@ public sealed class AreaEntityResolver
 		AreaConfig area,
 		List<string> lights,
 		Dictionary<string, IReadOnlySet<string>> leaves,
+		Dictionary<string, List<string>> split,
 		out List<ResolvedLightGroup> groups,
 		[NotNullWhen(false)] out string? error)
 	{
@@ -381,6 +383,13 @@ public sealed class AreaEntityResolver
 				if (entries.Contains(lamp))
 				{
 					own.Add(lights.First(entry => string.Equals(entry, lamp, StringComparison.OrdinalIgnoreCase)));
+					continue;
+				}
+
+				// A Home Assistant group split around a left-out lamp: this group takes what is left of it.
+				if (split.TryGetValue(lamp, out List<string>? parts))
+				{
+					own.AddRange(parts.Where(part => !own.Contains(part, StringComparer.OrdinalIgnoreCase)));
 					continue;
 				}
 
@@ -1065,6 +1074,73 @@ public sealed class AreaEntityResolver
 
 		HashSet<string> drop = new(excluded, StringComparer.Ordinal);
 		return [.. discovered.Where(id => !drop.Contains(id))];
+	}
+
+	// A group reaching a left-out lamp is replaced by the rest of it: sub-groups clear of the leave-out stay whole,
+	// other lamps go on their own. split records what each replaced group became, for the room's light groups.
+	private List<string> WithoutExcludedLights(
+		string name,
+		string? areaId,
+		List<string> discovered,
+		AreaConfig area,
+		Dictionary<string, List<string>> split)
+	{
+		if (area.ExcludeEntities is not { Count: > 0 } excluded)
+			return discovered;
+
+		HashSet<string> drop = new(excluded.Select(id => id.Trim()), StringComparer.Ordinal);
+		List<string> kept = [];
+
+		foreach (string entry in discovered)
+		{
+			List<string> parts = [];
+			Split(entry, drop, parts, new HashSet<string>(StringComparer.Ordinal), promoted: false);
+
+			if (parts is not [{ } same] || !string.Equals(same, entry, StringComparison.Ordinal))
+				split[entry] = parts;
+
+			kept.AddRange(parts.Where(part => !kept.Contains(part, StringComparer.Ordinal)));
+		}
+
+		// An unavailable group lists no members, so it cannot be split. A left-out lamp in the area already holds
+		// such a group back (WithoutDarkGroups); one reached only through a group needs this. The room keeps the
+		// entry if it is all there is.
+		HashSet<string> own = new(areaId is null ? [] : _registry.EntitiesInArea(areaId), StringComparer.Ordinal);
+
+		if (!drop.Any(id => id.HasDomain(LightDomain) && !own.Contains(id)))
+			return kept;
+
+		List<string> unreadable = [.. kept.Where(id => IsSilent(id) && !IsGroup(id) && !HasDevice(id))];
+
+		if (unreadable.Count == 0 || unreadable.Count == kept.Count)
+			return kept;
+
+		_logger.LogInformation(
+			"Area {Area}: {Held} is unavailable and lists no members, so it may hold a lamp the room leaves out. It is "
+			+ "not used until the room is next built.",
+			name, string.Join(", ", unreadable));
+
+		return [.. kept.Except(unreadable, StringComparer.Ordinal)];
+	}
+
+	// seen guards a group that contains itself. A promoted member passes the same tests as one taken out of an
+	// overlapping group.
+	private void Split(string entity, HashSet<string> drop, List<string> parts, HashSet<string> seen, bool promoted)
+	{
+		if (drop.Contains(entity) || !seen.Add(entity))
+			return;
+
+		if (promoted && (!entity.HasDomain(LightDomain) || IsExcluded(entity) || !HasState(entity)))
+			return;
+
+		if (!LeavesOf(entity).Overlaps(drop))
+		{
+			parts.Add(entity);
+			return;
+		}
+
+		foreach (string member in _ha.AttrStringList(entity, GroupMembersAttribute))
+			Split(member, drop, parts, seen, promoted: true);
 	}
 
 	private string? DeviceClassOf(string entityId) => _ha.AttrString(entityId, DeviceClassAttribute);
