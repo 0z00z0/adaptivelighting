@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- The house page shows when the engine is leaving the time-of-day select or the house-mode select alone because something else keeps setting it back: a yellow (i) beside the select's label, in both designs, whose panel names the select and says lighting waits and tries again later.
+
 ## [2026.12.4] - 2026-12-11
 
 - A time-of-day or house-mode select that another program keeps setting back is no longer rewritten without end. After three writes within 10 s the engine leaves it alone for 5 minutes, logs one warning that something else is writing it, naming what it reads and what was wanted, and then tries again. Two programs mirroring different periods onto one select had filled a 4 MB log in under four minutes.

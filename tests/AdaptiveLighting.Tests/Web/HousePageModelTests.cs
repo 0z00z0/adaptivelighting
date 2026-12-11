@@ -110,6 +110,33 @@ public sealed class HousePageModelTests
 	}
 
 	[TestMethod]
+	public void A_Select_The_Engine_Has_Stopped_Writing_Says_So_Beside_Itself()
+	{
+		const string PeriodEntity = "input_select.paused_note_period";
+		const string ModeEntity = "input_select.paused_note_mode";
+
+		AdaptiveLightingConfig document = Document();
+		document.Global.PeriodSelect = new PeriodSelectConfig { Entity = PeriodEntity };
+		document.Global.HouseMode = new HouseModeConfig { Entity = ModeEntity };
+
+		HousePageModel model = Model(document);
+		model.Start(null);
+
+		Assert.IsNull(model.PeriodSelectPausedNote, "nothing is paused yet");
+		Assert.IsNull(model.HouseModePausedNote);
+
+		SelectWrites.Pause(PeriodEntity, DateTimeOffset.Now.AddMinutes(5));
+
+		StringAssert.Contains(model.PeriodSelectPausedNote, PeriodEntity);
+		StringAssert.Contains(model.PeriodSelectPausedNote, "tries again later");
+		Assert.IsNull(model.HouseModePausedNote, "only the select that looped");
+
+		SelectWrites.Pause(ModeEntity, DateTimeOffset.Now.AddMinutes(-1));
+
+		Assert.IsNull(model.HouseModePausedNote, "a pause that has ended says nothing");
+	}
+
+	[TestMethod]
 	public void Moving_A_Room_Reaches_The_File_And_Comes_Back_In_That_Order()
 	{
 		HousePageModel model = Model(ThreeRooms());

@@ -92,6 +92,8 @@ internal sealed class SelectMirror
 			_pausedUntil = now + Pause;
 		}
 
+		SelectWrites.Pause(Entity!, now + Pause);
+
 		_logger.LogWarning(
 			"Something else is writing {Select}: it reads '{Reads}' after {Writes} writes of '{Wanted}' within {Window} s. "
 			+ "Leaving it alone for {Pause} min.",
