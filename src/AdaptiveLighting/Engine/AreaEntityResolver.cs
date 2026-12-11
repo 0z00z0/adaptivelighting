@@ -282,13 +282,13 @@ public sealed class AreaEntityResolver
 
 		// No motion sensor is not a fault. Such a room never lights itself, and a hand at its switch drives it
 		// through the ordinary manual path: OverriddenOn, then off when that hold runs out.
-		List<string> motion = area.MotionSensors is { Count: > 0 } explicitMotion
-			? [.. explicitMotion]
+		List<string> motion = area.NoMotionSensors == true ? []
+			: area.MotionSensors is { Count: > 0 } explicitMotion ? [.. explicitMotion]
 			: WithoutExcluded(DiscoverMotionSensors(areaId), area);
 
 		// One sensor by construction, which is how a room opts out of an average it disagrees with.
-		List<string> lux = area.LuxSensor is { Length: > 0 } explicitLux
-			? [explicitLux]
+		List<string> lux = area.NoLuxSensor == true ? []
+			: area.LuxSensor is { Length: > 0 } explicitLux ? [explicitLux]
 			: DiscoverLuxSensorsFor(areaId, area);
 
 		AreaSettings settings = area.Effective(defaults);
@@ -994,11 +994,13 @@ public sealed class AreaEntityResolver
 
 		bool discover = area.AreaId is { Length: > 0 } areaId && !IsExcludedArea(areaId);
 
-		List<string> motion = area.MotionSensors is { Count: > 0 } explicitMotion
+		List<string> motion = area.NoMotionSensors == true ? []
+			: area.MotionSensors is { Count: > 0 } explicitMotion
 			? [.. explicitMotion.Where(IsSilent)]
 			: discover ? WithoutExcluded([.. MotionCandidates(area.AreaId!).Where(IsSilent)], area) : [];
 
-		List<string> lux = area.LuxSensor is { Length: > 0 } explicitLux
+		List<string> lux = area.NoLuxSensor == true ? []
+			: area.LuxSensor is { Length: > 0 } explicitLux
 			? [.. new[] { explicitLux }.Where(IsSilent)]
 			: discover ? WithoutExcluded([.. LuxCandidates(area.AreaId!).Where(IsSilent)], area) : [];
 

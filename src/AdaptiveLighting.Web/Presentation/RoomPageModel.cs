@@ -40,7 +40,7 @@ public readonly record struct RoomGlow(bool HandHeld, int? Kelvin, int Spread);
 ///     names meanings and never class names or custom properties; turning a meaning into a colour or a class is
 ///     the design's half.
 /// </remarks>
-public sealed class RoomPageModel : IPageClock, IDisposable
+public sealed partial class RoomPageModel : IPageClock, IDisposable
 {
 	/// <summary>How long the page waits for the hand to settle before writing.</summary>
 	/// <remarks>A save rebuilds every area controller in the house, so a write per press would restart every
@@ -1071,38 +1071,6 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 		return MarkDirty();
 	}
 
-	/// <summary>Whether the pick-by-hand fold is open.</summary>
-	public bool PickersOpen { get; private set; }
-
-	/// <summary>Opens or closes the pick-by-hand fold.</summary>
-	public void TogglePickers() => PickersOpen = !PickersOpen;
-
-	/// <summary>What has been picked by hand here, in words.</summary>
-	public string PickedByHandNote
-	{
-		get
-		{
-			if (Area is not { } room)
-				return string.Empty;
-
-			List<string> parts = [];
-
-			if (room.Lights is { Count: > 0 } lights)
-				parts.Add($"{lights.Count} {(lights.Count == 1 ? "light" : "lights")}");
-
-			if (room.MotionSensors is { Count: > 0 } motion)
-				parts.Add($"{motion.Count} motion {(motion.Count == 1 ? "sensor" : "sensors")}");
-
-			if (room.LuxSensor is { Length: > 0 })
-				parts.Add("a light-level sensor");
-
-			// Blockers are not counted: that list lives in Movement & timing, not in this fold.
-			return parts.Count == 0
-				? "nothing is picked by hand here"
-				: $"picked by hand: {string.Join(", ", parts)}";
-		}
-	}
-
 	/// <summary>Whether the pickers are filtered to this room's own entities; a room naming no Home Assistant
 	/// area has nothing to filter to.</summary>
 	public bool ScopeToArea => !ShowAllEntities && Area?.AreaId is { Length: > 0 };
@@ -1473,6 +1441,7 @@ public sealed class RoomPageModel : IPageClock, IDisposable
 		CancelGroup();
 		SwitchOnNote = null;
 		_switchOnDismissed = false;
+		ForgetSensorChoices();
 
 		try
 		{

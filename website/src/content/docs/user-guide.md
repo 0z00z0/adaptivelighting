@@ -189,7 +189,7 @@ The page has:
   *Movement & timing* holds the timings. *Don't switch on while* names things that stop the room
   lighting up — a projector, a do-not-disturb switch. *Don't switch off while* is the opposite:
   while one of those is on, the room will not turn itself off. Either list can be turned round with
-  *while these are off instead*, for a switch you turn **off** to mean the same thing.
+  *While off*, for a switch you turn **off** to mean the same thing.
 
   *Light dimly when these see movement* names sensors outside the room, such as the front steps.
   When one of them sees movement while the room is dark and empty, the room lights at *Dim light
@@ -207,9 +207,9 @@ The page has:
   replaces switching on; *Run a scene instead, when empty* replaces switching off. Set one, both or
   neither. Everything that could refuse to light the room still refuses; a scene changes *what*
   happens, never whether it happens.
-- **In this room** — the lights and sensors that were found, as chips. The **×** on a chip leaves
-  that entity out of this room, and the exclusions are listed so you can put one back. *Not right?
-  Pick by hand* replaces the automatic choice for one list at a time. At the bottom sit *Set this
+- **In this room** — lamps, motion sensors and light-level sensors, each under its own heading
+  with a choice: *Detected* shows what was found, *Specific* lets you pick, *None* uses none (not for
+  lamps). The **×** on a found chip leaves it out; it stays greyed, with **+** to bring it back. At the bottom sit *Set this
   room up again* and *Remove this room*; each says what it costs before you press it.
 - **Light groups** — lamps lit by sensors of their own, such as a reading lamp that movement at
   the door should not light. *New group* opens a name, the room's lamps and its motion sensors;
@@ -343,7 +343,7 @@ the master switch, the room's own switch, an away house, a guest scene, a sleepi
 entity named under *Don't switch on while*.
 
 **A room will not switch itself off.** Something is named under *Don't switch off while* and is on —
-or, if *while these are off instead* is ticked, is off. While that holds, the countdown, the warning
+or, under *While off*, is off. While that holds, the countdown, the warning
 dim and the leaving sweep all leave the room alone. Switching it off by hand still works.
 
 **A room dims to something soft instead of going dark.** That is *Run a scene instead, when empty*.
