@@ -374,6 +374,25 @@ public sealed class LightingEngineHost : IDisposable
 			_scheduler = scheduler;
 			_defaultKillSwitchEntity = defaultKillSwitchEntity;
 		}
+
+		// NetDaemon constructs the app only after its state cache has read the house, so this is the moment.
+		HomeAssistantIsStarting = false;
+		HomeAssistantChanged?.Invoke();
+	}
+
+	/// <summary>Raised on NetDaemon's thread once the house is read over a fresh connection, and when <see cref="HomeAssistantIsStarting"/> flips.</summary>
+	public event Action? HomeAssistantChanged;
+
+	/// <summary>Whether the last connection attempt reached Home Assistant and was told it is still starting.</summary>
+	public bool HomeAssistantIsStarting { get; private set; }
+
+	public void ReportHomeAssistantStarting(bool starting)
+	{
+		if (HomeAssistantIsStarting == starting)
+			return;
+
+		HomeAssistantIsStarting = starting;
+		HomeAssistantChanged?.Invoke();
 	}
 
 	/// <summary>Stops the engine and gives back the Home Assistant connection, which dies with the bootstrap app.</summary>

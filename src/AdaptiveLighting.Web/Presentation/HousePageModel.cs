@@ -476,6 +476,15 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	public bool HomeAssistantIsAnswering { get; private set; }
 
+	public string WaitingTitle => _engine.HomeAssistantIsStarting ? "Home Assistant is starting" : "Waiting for Home Assistant";
+
+	/// <summary>Re-reads the pickers and the banner after a reconnect, leaving unsaved edits alone.</summary>
+	public void RefreshCatalog()
+	{
+		LoadCatalog();
+		Revalidate();
+	}
+
 	public IReadOnlyList<AreaOption> AddableAreas { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> LuxSensors { get; private set; } = [];
