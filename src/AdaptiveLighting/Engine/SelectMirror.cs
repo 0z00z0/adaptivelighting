@@ -43,6 +43,7 @@ internal sealed class SelectMirror
 			return false;
 
 		announce?.Invoke(Entity!);
+		SelectWrites.Record(Entity!, wanted, DateTimeOffset.UtcNow);
 
 		_ha.CallService(SelectDomain, SelectOptionService,
 			new ServiceTarget { EntityIds = [Entity!] }, new { option = wanted });

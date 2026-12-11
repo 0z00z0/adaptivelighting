@@ -315,7 +315,7 @@ internal sealed class PeriodTracker
 	{
 		TimePeriodConfig? period = PeriodWithKey(periodKey);
 
-		bool resets = activeOption is { Kind: not ModeKind.Normal, ResetOnPeriodStartId: { Length: > 0 } resetPeriod }
+		bool resets = HouseModeSettings.ResetPeriodOf(activeOption) is { } resetPeriod
 			&& resetPeriod.SameName(periodKey);
 
 		// Once, at entry, so a human override mid-period stands. A boundary the engine was not running for never

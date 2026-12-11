@@ -12,6 +12,10 @@ against each other.
 
 ## [Unreleased]
 
+- House modes: a line under *Set by* names the mode in force, what set it (Home Assistant, adaptive lighting, adaptive lighting after no movement, or the entity holding it) and since when, with a yellow (i) when nothing will end that mode by itself.
+- House modes: each option shows only the settings its kind uses; a value its kind does not use stays stored. *Reset on movement* is never, any motion sensor or specific sensors, the delay reads "Do not reset during the first 15 min after changing to this mode" with presets and a stepper, and *Switch to this mode after no movement* is off or after a time with presets.
+- House modes: *What each mode does* is read-only, so each time is edited in one place, and it no longer says a mode lasts "until you switch the house back yourself" when a period or reset ends it. Sleep and Guest name their no-movement switch, and endings read "Ends on movement. Not in the first 15 min." The fold header writes "after 6 h without movement" and does not repeat a name that is its kind.
+
 ## [2026.12.2] - 2026-12-11
 
 - A lamp, motion sensor, lead-in sensor or light-level sensor that Home Assistant does not know is a warning about the room, not a skipped room. The same goes for a light named under *Brightness and warmth*.

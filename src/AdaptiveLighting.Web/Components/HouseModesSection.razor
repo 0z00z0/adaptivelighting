@@ -31,6 +31,7 @@
 		<Body Context="state">
 			@* All three states render, including the two that ask for nothing: an unreachable Home
 			   Assistant cannot tell an empty helper from no answer, so it must say so. *@
+			<HouseModeStatusLine Status="@Model.ModeStatus" />
 			@if (Model.HelperDiff.Differs)
 			{
 				<p class="hint info-host">
@@ -97,10 +98,7 @@
 
 				<div class="house-rule">
 					<b class="house-rule-name">@mode.Name</b>
-					<SentenceView Sentences="@mode.Sentences"
-								  Edited="@Model.OnModeEdited"
-								  Note="@HousePageModel.TokenNote"
-								  ShowLegend="false" />
+					<SentenceView Sentences="@mode.Sentences" Editable="false" ShowLegend="false" />
 					@if (Model.IsActiveMode(mode))
 					{
 						<span class="house-rule-now">active now</span>
@@ -117,8 +115,8 @@
 	<header class="section-head subsection">
 		<h3>Mode options
 			<InfoPopover Label="Mode options">
-				Each option means one thing: Normal, Sleep, Away or Guest. Picking a kind shows only that
-				kind's settings. Exactly one option should be Normal — it's what the house returns to.
+				Each option means one thing: Normal, Sleep, Away or Guest, and shows only the settings its kind
+				uses. Exactly one option should be Normal — it's what the house returns to.
 			</InfoPopover>
 		</h3>
 	</header>

@@ -1,0 +1,65 @@
+@namespace Adaptive.UI
+@* Reuses the sentence token's classes, so .tok-host stays the popover's positioning context. *@
+
+<span class="tok-host minutes-link" @onkeydown="OnKeyDown">
+	<button type="button" class="tok" aria-expanded="@(_open ? "true" : "false")" aria-label="@($"{Label}: {Text(Value)}")"
+			@onclick="() => _open = !_open">@Text(Value)</button>
+
+	@if (_open)
+	{
+		<span class="tok-pop" role="listbox" aria-label="@Label">
+			@foreach (int preset in Presets)
+			{
+				int minutes = preset;
+				<button type="button" class="@(minutes == Value ? "cur" : null)" role="option"
+						aria-selected="@(minutes == Value ? "true" : "false")"
+						@onclick="() => Pick(minutes)">@Text(minutes)</button>
+			}
+			<span class="minutes-link-step">
+				<Stepper Value="@Value" Text="@Text(Value)" Label="@Label" Step="@Step" Min="@Min" Max="@Max"
+						 IsOwn="true" ValueChanged="@(value => ValueChanged.InvokeAsync((int)value))" />
+				<button type="button" class="minutes-link-done" @onclick="() => _open = false">Done</button>
+			</span>
+		</span>
+	}
+</span>
+
+@code {
+	[Parameter, EditorRequired]
+	public int Value { get; set; }
+
+	[Parameter, EditorRequired]
+	public string Label { get; set; } = "";
+
+	[Parameter, EditorRequired]
+	public IReadOnlyList<int> Presets { get; set; } = [];
+
+	[Parameter]
+	public int Step { get; set; } = 5;
+
+	[Parameter]
+	public int Min { get; set; }
+
+	[Parameter]
+	public int Max { get; set; } = 120;
+
+	[Parameter]
+	public EventCallback<int> ValueChanged { get; set; }
+
+	private bool _open;
+
+	private static string Text(double minutes) => minutes <= 0 ? "0 min" : TokenFormat.DurationFromMinutes((int)minutes);
+
+	private Task Pick(int minutes)
+	{
+		_open = false;
+
+		return ValueChanged.InvokeAsync(minutes);
+	}
+
+	private void OnKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+	{
+		if (args.Key == "Escape")
+			_open = false;
+	}
+}

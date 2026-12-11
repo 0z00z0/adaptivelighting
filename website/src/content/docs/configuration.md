@@ -253,21 +253,23 @@ option is then tagged here.
 | **Activate this scene when entering mode** | A `scene.*` applied on entry, and no room is re-aimed over it. Away with no scene sweeps the lights off instead. Under Normal and Sleep a room takes itself back when somebody moves in it, or when it empties. | `Scene` |
 | **Dim level while asleep** | Sleep only: the period whose dimness sleep-respecting rooms are held to. Left empty, it is the period that switches the house to this mode. | `ClampPeriodId` |
 | **Turn this mode on while …** | While any listed entity is on, this option is the active mode whatever the dropdown says — a bedside "sleep" switch. | `ActivateWhileOn` |
-| **Activate when no movement for** | Switch to this option once the whole house has had no movement for this long. Non-Normal options only. | `ActivateAfterNoMotionMinutes` |
+| **Switch to this mode after no movement** | Off, or after a time: switch to this option once the whole house has had no movement for this long. Not on Normal. | `ActivateAfterNoMotionMinutes` |
 | **Reset when a period starts** | Back to Normal when the named period begins. | `ResetOnPeriodStartId` |
-| **Reset on presence**, and its **grace** | Back to Normal when somebody moves. An empty sensor list means every motion sensor in the house. The grace ignores presence for that long after the mode is set, so walking out of the door does not cancel the mode you set on your way. | `ResetOnPresence`, `ResetPresenceSensors`, `ResetPresenceGraceMinutes` (default 15 min) |
+| **Reset on movement** | Never, any motion sensor, or specific sensors. Any motion sensor means every room's motion sensors. | `ResetOnPresence`, `ResetPresenceSensors` |
+| **Do not reset during the first …** | Movement is ignored for this long after the mode is set, so walking out of the door does not cancel it. 0 to 120 min. | `ResetPresenceGraceMinutes` (default 15 min) |
 
-Reset triggers combine: any of them can be set, and the first to happen wins. Leave them all unset
-to switch back by hand.
+Each option shows only the settings its kind uses: Normal takes only a scene, and only Sleep holds rooms
+to a period. A value its kind does not use stays in the file and does nothing. Reset triggers combine:
+the first to happen wins. With none the mode stays until the house mode is changed.
 
-Pairing *Activate when no movement for* with *Reset on presence* gives the usual loop: empty for six
+Pairing *Switch to this mode after no movement* with *Reset on movement* gives the usual loop: empty for six
 hours → Away, someone moves → Normal.
 
 **This dropdown is the only thing that decides whether the house is away.** The people and device
 trackers under *Who lives here* are watched and shown, never acted on, so a phone left on a worktop
 cannot hold the house dark on somebody standing in it. The consequence is worth stating plainly: a
 house with no Away option never becomes away, and never runs the lights-off sweep. Set one up — with
-*Activate when no movement for* on it — to get that sweep.
+*Switch to this mode after no movement* on it — to get that sweep.
 
 If the dropdown is unavailable, the house holds the mode it last read. If Home Assistant does not
 know it at all, the settings show an error and nothing runs until it is fixed. There is no fallback to

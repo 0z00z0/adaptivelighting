@@ -56,7 +56,7 @@
 						@* Normal but not the reset target: the engine takes the first Normal option. *@
 						<span class="badge warn" title="Only the first Normal option is the reset target; this one has no behaviour of its own.">Normal — not the target</span>
 					}
-					else
+					else if (!current.SameName(kind.ToString()))
 					{
 						<span class="badge housemode-summary-kind">@kind</span>
 					}
@@ -88,8 +88,8 @@
 							<strong>Normal</strong> is everyday lighting and the option every reset returns to.
 							<strong>Sleep</strong> holds the rooms set to be gentle at night to a dimmer period.
 							<strong>Away</strong> sweeps the lights off and stops adjusting them.
-							<strong>Guest</strong> leaves every room exactly as it is. Picking one shows only that
-							kind's settings and clears the others.
+							<strong>Guest</strong> leaves every room exactly as it is. Each kind shows only the
+							settings it uses; the others are kept. Choosing Normal clears them.
 						</InfoPopover>
 					</span>
 					@foreach (ModeKind choice in Kinds)
@@ -120,11 +120,14 @@
 								  Placeholder="scene.kveldslys" />
 				</div>
 
-				@if (kind != ModeKind.Normal)
+				@if (option is not null && kind != ModeKind.Normal)
 				{
-					HouseModeOptionConfig boundOption = option!;
+					HouseModeOptionConfig boundOption = option;
+					string movementGroup = $"movement-{current}";
+					string quietGroup = $"quiet-{current}";
+					MovementReset movement = MovementOf(boundOption);
 					<div class="housemode-sub">
-						@if (kind == ModeKind.Sleep)
+						@if (HouseModeSettings.Uses(kind, ModeSetting.SleepPeriod))
 						{
 							<div class="housemode-field">
 								<span class="housemode-field-label">
@@ -150,77 +153,83 @@
 							</div>
 						}
 
-						<div class="housemode-field">
-							<span class="housemode-field-label">
-								Turn this mode on while …
-								<InfoPopover Label="Turn this mode on while …">
-									While any of these is on, the house is in this mode whatever the dropdown says — a bedside
-									sleep toggle, a "guests over" switch. The dropdown itself is never changed; turning them
-									all off hands control straight back to it.
-								</InfoPopover>
-							</span>
-							<EntityListPicker Value="@boundOption.ActivateWhileOn"
-											  ValueChanged="@(v => SetField(boundOption, () => boundOption.ActivateWhileOn = [.. v]))"
-											  Options="@ActivationEntities"
-											  Lookup="@Lookup"
-											  EmptyLabel="(none — only the dropdown activates this mode)"
-											  AddLabel="Add a switch or sensor…"
-											  EmptyNote="@EmptyNote("No switches or sensors — type an id")"
-											  Placeholder="input_boolean.sover" />
-							@if (HomeAssistantDecides)
-							{
-								<span class="mode-dormant info-host">
-									<span class="info-line">
-										not in force
-										<InfoPopover Label="Not in force" Severity="InfoSeverity.Warn">Home Assistant owns the house mode, so nothing here switches it. Whatever is listed is kept, and takes over again the moment the mode is handed back.</InfoPopover>
-									</span>
+						@if (HouseModeSettings.Uses(kind, ModeSetting.ActivateWhileOn))
+						{
+							<div class="housemode-field">
+								<span class="housemode-field-label">
+									Turn this mode on while …
+									<InfoPopover Label="Turn this mode on while …">
+										While any of these is on, the house is in this mode whatever the dropdown says — a bedside
+										sleep toggle, a "guests over" switch. The dropdown itself is never changed; turning them
+										all off hands control straight back to it.
+									</InfoPopover>
 								</span>
-							}
-						</div>
+								<EntityListPicker Value="@boundOption.ActivateWhileOn"
+												  ValueChanged="@(v => SetField(boundOption, () => boundOption.ActivateWhileOn = [.. v]))"
+												  Options="@ActivationEntities"
+												  Lookup="@Lookup"
+												  EmptyLabel="(none — only the dropdown activates this mode)"
+												  AddLabel="Add a switch or sensor…"
+												  EmptyNote="@EmptyNote("No switches or sensors — type an id")"
+												  Placeholder="input_boolean.sover" />
+								@if (HomeAssistantDecides)
+								{
+									<span class="mode-dormant info-host">
+										<span class="info-line">
+											not in force
+											<InfoPopover Label="Not in force" Severity="InfoSeverity.Warn">Home Assistant owns the house mode, so nothing here switches it. Whatever is listed is kept, and takes over again the moment the mode is handed back.</InfoPopover>
+										</span>
+									</span>
+								}
+							</div>
+						}
 
-						<div class="housemode-field">
-							@* The (i) is a sibling of the label, never inside it: a click on the popover's own text is
-							   forwarded to the first labelable element in a label, which here would toggle the box. *@
-							<span class="housemode-field-label">
-								<label class="housemode-check">
-									<input type="checkbox" checked="@(boundOption.ActivateAfterNoMotionMinutes is > 0)"
-										   @onchange="args => ToggleNoMotion(boundOption, args.Value is true)" />
-									Switch to this mode after no movement for
-								</label>
-								<InfoPopover Label="Switch to this mode after no movement for">
-									With no motion anywhere in the house for this long, the house switches itself to this mode
-									— an auto-away. Every room's motion sensors count. Pair it with the presence reset below,
-									or the house stays in this mode until somebody changes it by hand.
-								</InfoPopover>
-							</span>
-							@if (HomeAssistantDecides)
-							{
-								<span class="mode-dormant info-host">
-									<span class="info-line">
-										not in force
-										<InfoPopover Label="Not in force" Severity="InfoSeverity.Warn">Home Assistant owns the house mode, so an idle house is never switched by the engine. The setting is kept for when the mode is handed back.</InfoPopover>
-									</span>
+						@if (HouseModeSettings.Uses(kind, ModeSetting.NoMovementSwitch))
+						{
+							<div class="housemode-field">
+								<span class="housemode-field-label">
+									Switch to this mode after no movement
+									<InfoPopover Label="Switch to this mode after no movement">
+										With no motion anywhere in the house for this long, a house on Normal switches itself to
+										this mode. Every room's motion sensors count.
+									</InfoPopover>
 								</span>
-							}
-							@if (boundOption.ActivateAfterNoMotionMinutes is > 0)
-							{
-								<div class="housemode-grace">
-									<input class="cell num" type="number" min="0" value="@NoMotionHours(boundOption)"
-										   @onchange="args => SetNoMotionHours(boundOption, args.Value as string)" />
-									<span class="unit">h</span>
-									<input class="cell num" type="number" min="0" max="59" value="@NoMotionMinutes(boundOption)"
-										   @onchange="args => SetNoMotionMinutes(boundOption, args.Value as string)" />
-									<span class="unit">min</span>
+								<div class="housemode-choice">
+									<label class="housemode-kind">
+										<input type="radio" name="@quietGroup" checked="@(boundOption.ActivateAfterNoMotionMinutes is not > 0)"
+											   @onchange="() => SetNoMovement(boundOption, null)" />
+										Off
+									</label>
+									<label class="housemode-kind">
+										<input type="radio" name="@quietGroup" checked="@(boundOption.ActivateAfterNoMotionMinutes is > 0)"
+											   @onchange="() => SetNoMovement(boundOption, DefaultNoMotionMinutes)" />
+										After
+									</label>
+									@if (boundOption.ActivateAfterNoMotionMinutes is > 0 and int quiet)
+									{
+										<MinutesLink Value="@quiet" Label="Switch to this mode after no movement for"
+													 Presets="@HouseSentences.NoMovementPresets" Step="30" Min="30" Max="1440"
+													 ValueChanged="@(minutes => SetNoMovement(boundOption, minutes))" />
+									}
 								</div>
-							}
-						</div>
+								@if (HomeAssistantDecides)
+								{
+									<span class="mode-dormant info-host">
+										<span class="info-line">
+											not in force
+											<InfoPopover Label="Not in force" Severity="InfoSeverity.Warn">Home Assistant owns the house mode, so an idle house is never switched by the engine. The setting is kept for when the mode is handed back.</InfoPopover>
+										</span>
+									</span>
+								}
+							</div>
+						}
 
 						<div class="housemode-resets">
 							<span class="housemode-resets-head">
 								Reset triggers
 								<InfoPopover Label="Reset triggers">
-									What switches the house back to the Normal option. Set as many as you like; the first to
-									happen wins. Set none and the house stays in this mode until somebody changes it by hand.
+									What switches the house back to the Normal option. The first to happen wins. With none
+									the mode stays until the house mode is changed.
 								</InfoPopover>
 							</span>
 
@@ -234,58 +243,71 @@
 								</span>
 							}
 
-							<div class="housemode-field">
-								<span class="housemode-field-label">Reset when this period starts</span>
-								<select class="cell wide" @bind:get="boundOption.ResetOnPeriodStartId ?? string.Empty"
-										@bind:set="@(v => SetField(boundOption, () => boundOption.ResetOnPeriodStartId = Blank(v)))">
-									<option value="">(none)</option>
-									@foreach (TimePeriodConfig period in Periods)
-									{
-										<option value="@period.Key">@PeriodName(period)</option>
-									}
-									@if (boundOption.ResetOnPeriodStartId is { Length: > 0 } rp && Periods.ByKey(rp) is null)
-									{
-										<option value="@rp">@rp — no such period</option>
-									}
-								</select>
-							</div>
+							@if (HouseModeSettings.Uses(kind, ModeSetting.PeriodReset))
+							{
+								<div class="housemode-field">
+									<span class="housemode-field-label">Reset when this period starts</span>
+									<select class="cell wide" @bind:get="boundOption.ResetOnPeriodStartId ?? string.Empty"
+											@bind:set="@(v => SetField(boundOption, () => boundOption.ResetOnPeriodStartId = Blank(v)))">
+										<option value="">(none)</option>
+										@foreach (TimePeriodConfig period in Periods)
+										{
+											<option value="@period.Key">@PeriodName(period)</option>
+										}
+										@if (boundOption.ResetOnPeriodStartId is { Length: > 0 } rp && Periods.ByKey(rp) is null)
+										{
+											<option value="@rp">@rp — no such period</option>
+										}
+									</select>
+								</div>
+							}
 
-							<div class="housemode-field">
-								@* The (i) is a sibling of the label, never inside it: a click on the popover's own text is
-								   forwarded to the first labelable element in a label, which here would toggle the box. *@
-								<span class="housemode-field-label">
-									<label class="housemode-check">
-										<input type="checkbox" checked="@boundOption.ResetOnPresence"
-											   @onchange="args => SetField(boundOption, () => boundOption.ResetOnPresence = args.Value is true)" />
-										Reset when somebody is detected
-									</label>
-									<InfoPopover Label="Reset when somebody is detected">
-										Movement, or a person coming home, switches the house back to Normal. The grace is how
-										long after the mode starts arrivals are ignored, so walking out of the door does not
-										cancel the mode you just set. Leave the sensor list empty to watch every room's motion.
-									</InfoPopover>
-								</span>
-								@if (boundOption.ResetOnPresence)
-								{
-									<div class="housemode-presence">
-										<EntityListPicker Value="@boundOption.ResetPresenceSensors"
-														  ValueChanged="@(v => SetField(boundOption, () => boundOption.ResetPresenceSensors = [.. v]))"
-														  Options="@PresenceSensors"
-														  Lookup="@Lookup"
-														  EmptyLabel="(default — every room's motion sensors)"
-														  AddLabel="Add a sensor…"
-														  EmptyNote="@EmptyNote("No motion sensors — type an id")"
-														  Placeholder="binary_sensor.gang_bevegelse" />
-										<div class="housemode-grace">
-											<span class="hint">ignore arrivals for</span>
-											<input class="cell num" type="number" min="0" value="@boundOption.ResetPresenceGraceMinutes"
-												   @onchange="args => SetGrace(boundOption, args.Value as string)" />
-											<span class="unit">min</span>
-										</div>
+							@if (HouseModeSettings.Uses(kind, ModeSetting.MovementReset))
+							{
+								<div class="housemode-field">
+									<span class="housemode-field-label">
+										Reset on movement
+										<InfoPopover Label="Reset on movement">
+											Any motion sensor means every room's motion sensors. A sensor still on when the delay
+											ends resets then.
+										</InfoPopover>
+									</span>
+									<div class="housemode-choice">
+										@foreach ((MovementReset choice, string label) in MovementChoices)
+										{
+											MovementReset picked = choice;
+											<label class="housemode-kind">
+												<input type="radio" name="@movementGroup" checked="@(movement == picked)"
+													   @onchange="() => SetMovement(boundOption, picked)" />
+												@label
+											</label>
+										}
 									</div>
-								}
-							</div>
-
+									@if (movement == MovementReset.SpecificSensors)
+									{
+										<div class="housemode-presence">
+											<EntityListPicker Value="@boundOption.ResetPresenceSensors"
+															  ValueChanged="@(v => SetSensors(boundOption, v))"
+															  Options="@PresenceSensors"
+															  Lookup="@Lookup"
+															  EmptyLabel="(none picked)"
+															  AddLabel="Add a sensor…"
+															  EmptyNote="@EmptyNote("No motion sensors — type an id")"
+															  Placeholder="binary_sensor.gang_bevegelse" />
+										</div>
+									}
+									@if (movement != MovementReset.Never)
+									{
+										<p class="housemode-delay">
+											Do not reset during the first
+											<MinutesLink Value="@Math.Max(0, boundOption.ResetPresenceGraceMinutes)" Label="Do not reset during the first"
+														 Presets="@HouseSentences.ResetDelayPresets" Step="5" Min="0" Max="120"
+														 ValueChanged="@(minutes => SetField(boundOption, () => boundOption.ResetPresenceGraceMinutes = minutes))" />
+											after changing to this mode
+										</p>
+									}
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -293,7 +315,6 @@
 		}
 	}
 </div>
-
 @code {
 	private static readonly ModeKind[] Kinds = [ModeKind.Normal, ModeKind.Sleep, ModeKind.Away, ModeKind.Guest];
 
@@ -390,28 +411,20 @@
 		// effect is read without opening the field that says so.
 		string dormant = HomeAssistantDecides ? "dormant: " : "";
 
-		if (option.ActivateWhileOn.Count is > 0 and int on)
-			parts.Add($"{dormant}on while {on} {(on == 1 ? "entity" : "entities")} on");
+		if (HouseModeSettings.ForcingEntitiesOf(option).Count is > 0 and int on)
+			parts.Add($"{dormant}on while {on} {(on == 1 ? "switch is" : "switches are")} on");
 
-		if (option.ActivateAfterNoMotionMinutes is > 0 and int idle)
-			parts.Add($"{dormant}auto after {FormatIdle(idle)} idle");
+		if (HouseModeSettings.NoMovementMinutesOf(option) is { } idle)
+			parts.Add($"{dormant}after {TokenFormat.DurationFromMinutes(idle)} without movement");
 
-		int resets = ResetTriggerCount(option);
-		if (resets > 0)
-			parts.Add($"{dormant}{resets} reset trigger{(resets == 1 ? "" : "s")}");
+		if (HouseModeSettings.ResetPeriodOf(option) is { } resetPeriod)
+			parts.Add($"{dormant}ends at {(Periods.ByKey(resetPeriod) is { } period ? PeriodName(period) : resetPeriod)}");
+
+		if (HouseModeSettings.ResetsOnMovement(option))
+			parts.Add($"{dormant}ends on movement");
 
 		return string.Join(" · ", parts);
 	}
-
-	/// <summary>A no-motion window as "6h" / "90m" / "1h 30m".</summary>
-	private static string FormatIdle(int minutes)
-	{
-		int hours = minutes / 60, rest = minutes % 60;
-		return hours > 0 && rest > 0 ? $"{hours}h {rest}m" : hours > 0 ? $"{hours}h" : $"{rest}m";
-	}
-
-	private static int ResetTriggerCount(HouseModeOptionConfig option) =>
-		(option.ResetOnPeriodStartId is { Length: > 0 } ? 1 : 0) + (option.ResetOnPresence ? 1 : 0);
 
 	private HouseModeOptionConfig? Find(string value) =>
 		HouseMode.Options.FirstOrDefault(option => option.Value.SameName(value));
@@ -474,33 +487,38 @@
 		await Changed.InvokeAsync().ConfigureAwait(false);
 	}
 
-	private Task SetGrace(HouseModeOptionConfig option, string? raw) =>
-		SetField(option, () =>
-		{
-			if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int minutes))
-				option.ResetPresenceGraceMinutes = Math.Max(0, minutes);
-		});
-
 	private const int DefaultNoMotionMinutes = 360;
 
-	private static int NoMotionHours(HouseModeOptionConfig option) => (option.ActivateAfterNoMotionMinutes ?? 0) / 60;
+	private static readonly (MovementReset Choice, string Label)[] MovementChoices =
+	[
+		(MovementReset.Never, "Never"),
+		(MovementReset.AnySensor, "Any motion sensor"),
+		(MovementReset.SpecificSensors, "Specific sensors")
+	];
 
-	private static int NoMotionMinutes(HouseModeOptionConfig option) => (option.ActivateAfterNoMotionMinutes ?? 0) % 60;
+	// Specific with nothing picked yet stores as any sensor, so the choice is remembered here until a sensor is added.
+	private readonly HashSet<HouseModeOptionConfig> _specificPending = new(ReferenceEqualityComparer.Instance);
 
-	private Task ToggleNoMotion(HouseModeOptionConfig option, bool on) =>
-		SetField(option, () => option.ActivateAfterNoMotionMinutes = on ? DefaultNoMotionMinutes : null);
+	private MovementReset MovementOf(HouseModeOptionConfig option) =>
+		HouseModeSettings.MovementResetOf(option) is MovementReset.AnySensor && _specificPending.Contains(option)
+			? MovementReset.SpecificSensors
+			: HouseModeSettings.MovementResetOf(option);
 
-	private Task SetNoMotionHours(HouseModeOptionConfig option, string? raw) =>
-		SetField(option, () => option.ActivateAfterNoMotionMinutes = ComposeMinutes(ParseNonNegative(raw), NoMotionMinutes(option)));
+	private Task SetMovement(HouseModeOptionConfig option, MovementReset choice)
+	{
+		if (choice is MovementReset.SpecificSensors)
+			_specificPending.Add(option);
+		else
+			_specificPending.Remove(option);
 
-	private Task SetNoMotionMinutes(HouseModeOptionConfig option, string? raw) =>
-		SetField(option, () => option.ActivateAfterNoMotionMinutes = ComposeMinutes(NoMotionHours(option), Math.Clamp(ParseNonNegative(raw), 0, 59)));
+		return SetField(option, () => HouseModeSettings.SetMovementReset(option, choice));
+	}
 
-	/// <summary>Floors a 0:00 entry to one minute; the validator only accepts a positive total.</summary>
-	private static int ComposeMinutes(int hours, int minutes) => Math.Max(1, hours * 60 + minutes);
+	private Task SetSensors(HouseModeOptionConfig option, IEnumerable<string> sensors) =>
+		SetField(option, () => option.ResetPresenceSensors = [.. sensors]);
 
-	private static int ParseNonNegative(string? raw) =>
-		int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? Math.Max(0, value) : 0;
+	private Task SetNoMovement(HouseModeOptionConfig option, int? minutes) =>
+		SetField(option, () => option.ActivateAfterNoMotionMinutes = minutes is > 0 ? minutes : null);
 
 	private async Task Remove(string value)
 	{
