@@ -432,25 +432,12 @@ until then the armed one-shot stands on yesterday's instant. `LightingOrchestrat
 entity, projects those two anchors off the change's own payload, and emits through `DistinctUntilChanged`, so
 the elevation and azimuth the same entity republishes every half minute announce nothing: no boundary is
 anchored to either. What is left is two to four events a day. Every area and `ModeMonitor` are handed the
-observable for the same `GlobalConfig.SunEntity`, matching the calculator each was built with.
+observable for `GlobalConfig.SunEntityId`, matching the calculator each was built with.
 
-`SunEntity` is house-wide, not a per-area override — moved out of `AreaSettings`/`AreaConfig` into
-`GlobalConfig` (alongside `OutdoorLuxSensor`), since a room-level value never had a real use: almost every
-Home Assistant install has exactly one sun entity, and the darkness-by-Sun rule already read straight past a
-per-room choice. `IlluminanceGate` and `LightingOrchestrator` take it as a plain string now, not off the
-resolved `AreaSettings`. An old document naming `SunEntity` per room or under `Defaults` loads that key as
-unmatched; the house then reads its own `Global.SunEntity`, `sun.sun` by default.
-
-The retirement is **scoped**, which no other retired key is: `SunEntity` is retired on a room and under
-`Defaults` while staying a live key under `Global`, so the flat name match in `LightingConfigDocument.Translate`
-would warn about every document ever written. `RetiredOutsideGlobal` is the second table, and the walk carries
-an `inGlobal` flag set on the way into the `Global` section. `ConfigKeyCollisionTests` guards it from both
-sides: no property outside `GlobalConfig` may take one of those names.
-
-`Global.SunEntity` is validated the way `Global.OutdoorLuxSensor` is — a warning for the wrong domain, a
-warning for an id Home Assistant does not know — and not through `EnumerateGlobalEntities`, which raises
-errors. An error would refuse the save, and the save is the only way to fix the id. Empty stays an error: the
-engine has no default to fall back to at that point.
+**The sun is always `sun.sun`, and nothing configures it.** Home Assistant has exactly one sun, and the only
+value that ever worked was its own id; a wrong pick silently broke darkness by Sun and every sun-anchored
+boundary. `GlobalConfig.SunEntityId` is a constant. A `SunEntity` key left anywhere in an old document is an
+unmatched key: it loads without a word and the next save drops it.
 
 It runs `OnTick()`, not a bare re-arm. A sun time can move *backwards* past now as easily as forwards, and
 `NextBoundary` answers with the first `Start` strictly after now, so re-arming alone would step straight over a
@@ -669,6 +656,10 @@ and it is the select.
 Four things move the select, all unchanged: an away option's own `ActivateAfterNoMotionMinutes` after a quiet
 spell, a hand on the dropdown, a period's `SetsModeId`, and the `ActivateWhileOn` overlay, which is read live
 and overrides whatever the select says.
+
+**The quiet-house rule acts only while the select stands on Normal**, or on a value no option classifies. A
+house a person put on Sleep, Away or Guest is that mode working through a quiet spell, so
+`HouseModeRules.EvaluateInactivityActivation` leaves it there.
 
 **Why the trackers step aside rather than being weighed against the select.** Letting them keep a say means
 answering "for how long does a sensor that has just seen somebody outrank a phone that says otherwise", and

@@ -407,7 +407,7 @@ public sealed class LightingOrchestrator : IDisposable
 		CircadianCalculator circadian = new(
 			_config.Periods,
 			_config.Global,
-			() => ReadSunTimes(_config.Global.SunEntity),
+			() => ReadSunTimes(GlobalConfig.SunEntityId),
 			config.Levels,
 			// Null unless Home Assistant owns the periods.
 			_periodSelect?.ReadPeriod,
@@ -425,7 +425,7 @@ public sealed class LightingOrchestrator : IDisposable
 			circadian,
 			config.Key,
 			config.AreaId,
-			SunMoved(_config.Global.SunEntity),
+			SunMoved(GlobalConfig.SunEntityId),
 			LightCalculators(resolved, config),
 			() => resolver.BatteriesOf(resolved.MotionSensors));
 
@@ -479,7 +479,7 @@ public sealed class LightingOrchestrator : IDisposable
 			calculators[light] = new CircadianCalculator(
 				_config.Periods,
 				_config.Global,
-				() => ReadSunTimes(_config.Global.SunEntity),
+				() => ReadSunTimes(GlobalConfig.SunEntityId),
 				LightLevelMerge.MergeOnto(config.Levels, rows),
 				_periodSelect?.ReadPeriod,
 				_motionPeriods!.StateOf);
@@ -516,7 +516,7 @@ public sealed class LightingOrchestrator : IDisposable
 			_loggerFactory.CreateLogger<ModeMonitor>(),
 			_scheduler,
 			_config.Periods,
-			() => ReadSunTimes(_config.Global.SunEntity),
+			() => ReadSunTimes(GlobalConfig.SunEntityId),
 			_motionSensorUnion,
 			// The same latch the calculators got, so the rooms and the mode brain agree on whether a period has begun.
 			_motionPeriods!,
@@ -524,7 +524,7 @@ public sealed class LightingOrchestrator : IDisposable
 			// The same reader, so the mode brain acts on the boundary the rooms are lit for.
 			_periodSelect,
 			_motionSensorsByArea,
-			sunMoved: SunMoved(_config.Global.SunEntity),
+			sunMoved: SunMoved(GlobalConfig.SunEntityId),
 			afterSave: _afterSave,
 			defaultKillSwitchEntity: _defaultKillSwitchEntity);
 

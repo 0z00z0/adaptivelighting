@@ -181,6 +181,21 @@ public sealed class ConfiguredAwayTests
 			"one movement must not hold a house occupied for ever; quiet is what ends it");
 	}
 
+	// A quiet night on Sleep is Sleep working, not a house to switch away from.
+	[TestMethod]
+	[DataRow("Sover", ModeKind.Sleep)]
+	[DataRow("Ferie", ModeKind.Away)]
+	[DataRow("Gjest", ModeKind.Guest)]
+	public void Quiet_Never_Switches_Away_From_A_Mode_A_Person_Chose(string chosen, ModeKind kind)
+	{
+		Fixture t = Build(tweakGlobal: global => global.HouseMode!.Options.Add(new() { Value = chosen, Kind = kind }));
+		t.Ha.Trigger(Select, chosen);
+
+		Advance(t, Quiet + TimeSpan.FromMinutes(1));
+
+		Assert.AreEqual(0, SelectCalls(t, AwayOption), $"{chosen} stays until a person or its own reset moves it");
+	}
+
 	// Walking out past the hall sensor must not cancel the mode just set.
 	[TestMethod]
 	public void Movement_Inside_The_Grace_Does_Not_Cancel_The_Mode_Just_Set()
