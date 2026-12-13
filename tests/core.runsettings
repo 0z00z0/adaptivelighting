@@ -157,7 +157,7 @@
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.A_Reasonable_Config_Passes
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.Brightness_Outside_The_Range_A_Byte_Can_Hold_Is_Rejected
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.A_PreOff_Longer_Than_The_Vacancy_Timeout_Is_Rejected
-			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.An_Unknown_Entity_Costs_The_Area_And_Not_The_House
+			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.An_Unknown_Lamp_Or_Sensor_Warns_And_Never_Costs_The_Room
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.Levels_Naming_A_Missing_Period_Warn_And_Are_Never_Refused
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.SleepClamp_MustResolveByIdWhenLoadBearing_NeverByANightName
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ConfigValidatorTests.Warnings_NeverRefuse
