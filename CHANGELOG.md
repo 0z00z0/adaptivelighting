@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- The Lamplight room page shows the save confirmation once instead of twice.
+
 ## [2026.12.6] - 2026-12-13
 
 - A room whose light group names a Home Assistant group split around a left-out lamp runs again while an unavailable member of that group is held back; it was reported as failed, and its room page no longer breaks on an unexpected error from the room check.
