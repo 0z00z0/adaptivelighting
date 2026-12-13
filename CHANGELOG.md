@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.6] - 2026-12-13
+
 - A room whose light group names a Home Assistant group split around a left-out lamp runs again while an unavailable member of that group is held back; it was reported as failed, and its room page no longer breaks on an unexpected error from the room check.
 - A left-out lamp inside two Home Assistant groups used by two light groups of one room no longer refuses the save as a lamp in two groups.
 - A house-mode scene Home Assistant does not have counts as no scene: Away still switches the lights off, Guest holds no room, and Sleep and Normal re-aim the rooms.
