@@ -2,6 +2,11 @@ using AdaptiveLighting.Configuration;
 using AdaptiveLighting.Hosting;
 using AdaptiveLighting.Web.Services;
 
+using AdaptiveLighting.Lamplight.Components.Room;
+
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.Web.HtmlRendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -117,6 +122,35 @@ public sealed class PageConfirmationTests
 		Assert.IsFalse(
 			confirmation.IsShownAt(confirmation.Until.Value),
 			"and clears itself against the page's clock, with no timer behind it");
+
+		model.Dispose();
+	}
+
+	/// <summary>The Lamplight save bar draws the confirmation once: the save line already carries it.</summary>
+	[TestMethod]
+	public async Task TheLamplightSaveBarSaysSavedOnce()
+	{
+		RoomPageModel model = OpenRoom(out _);
+
+		await model.SetOwnName("Sitting room");
+		model.Commit();
+
+		Assert.AreEqual(RoomSaveState.Saved, model.SaveState, "the confirmation has to be showing");
+
+		await using ServiceProvider provider = new ServiceCollection().BuildServiceProvider();
+		await using HtmlRenderer renderer = new(provider, NullLoggerFactory.Instance);
+
+		string html = await renderer.Dispatcher.InvokeAsync(async () =>
+		{
+			HtmlRootComponent root = await renderer.RenderComponentAsync<RoomSaveBar>(
+				ParameterView.FromDictionary(new Dictionary<string, object?> { ["Model"] = model })).ConfigureAwait(false);
+
+			return root.ToHtmlString();
+		}).ConfigureAwait(false);
+
+		int count = html.Split("Saved ", StringSplitOptions.None).Length - 1;
+
+		Assert.AreEqual(1, count, html);
 
 		model.Dispose();
 	}
