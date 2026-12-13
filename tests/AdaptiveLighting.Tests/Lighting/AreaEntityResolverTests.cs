@@ -1443,6 +1443,30 @@ public sealed class AreaEntityResolverTests
 	}
 
 	[TestMethod]
+	public void A_Light_Group_Naming_A_Split_Group_Leaves_Out_The_Part_Held_Back()
+	{
+		FakeHaContext ha = new();
+		FakeAreaRegistry registry = new();
+		registry.Areas["stue"] = ["light.alle", "binary_sensor.m"];
+		registry.Areas["gang"] = ["light.x"];
+		ha.SetState("light.alle", "off", new() { ["entity_id"] = new[] { "light.a", "light.s", "light.x" } });
+		ha.SetState("light.a", "off");
+		ha.SetState("light.s", "unavailable");
+		ha.SetState("light.x", "off");
+		ha.SetState("binary_sensor.m", "off", new() { ["device_class"] = "motion" });
+
+		AreaConfig config = new()
+		{
+			AreaId = "stue",
+			ExcludeEntities = ["light.x"],
+			Groups = [new LightGroupConfig { Id = "g1", Name = "Alle", Lights = ["light.alle"], MotionSensors = ["binary_sensor.m"] }]
+		};
+
+		Assert.IsTrue(Resolver(ha, registry).TryResolve(config, new AreaSettings(), out ResolvedArea? area, out string? error), error);
+		CollectionAssert.AreEqual(new[] { "light.a" }, area!.Groups[0].Lights.ToArray());
+	}
+
+	[TestMethod]
 	public void A_Light_Group_Of_This_App_Takes_What_Is_Left_Of_A_Split_Group()
 	{
 		FakeHaContext ha = new();

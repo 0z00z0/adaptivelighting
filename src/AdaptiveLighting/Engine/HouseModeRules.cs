@@ -260,9 +260,10 @@ internal sealed class HouseModeRules : IDisposable
 	/// <summary>The kind of the effective option; <see cref="ModeKind.Normal"/> when nothing classifies.</summary>
 	internal ModeKind ActiveKind => EffectiveOption?.Kind ?? ModeKind.Normal;
 
-	/// <summary>The effective option's <c>scene.*</c> when it names one, whatever its kind.</summary>
+	/// <summary>The effective option's <c>scene.*</c> when it names one Home Assistant has, whatever its kind.</summary>
+	// A scene with no state reads as none, so Away still sweeps and Guest does not hold rooms for a look never applied.
 	internal string? ActiveScene =>
-		EffectiveOption is { Scene: { Length: > 0 } scene } ? scene : null;
+		EffectiveOption is { Scene: { Length: > 0 } scene } && _ha.GetState(scene) is not null ? scene : null;
 
 	/// <summary>The effective option's own name as written in the document, trimmed; <c>null</c> when nothing classifies.</summary>
 	internal string? ActiveModeName =>

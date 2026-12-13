@@ -9,7 +9,7 @@ public readonly record struct LampSample(DateTimeOffset At, double? BrightnessPc
 
 /// <summary>What the house's lamps reported over the last day, read from the recorder for every open dashboard at once.</summary>
 // At most once per RefreshEvery, and only the stretch since the last answer once the day has been read.
-public sealed class RecordedLevels
+public sealed class RecordedLevels : IDisposable
 {
 	public static readonly TimeSpan Span = TimeSpan.FromHours(24);
 
@@ -20,6 +20,7 @@ public sealed class RecordedLevels
 	private readonly Func<DateTimeOffset> _clock;
 	private readonly SemaphoreSlim _one = new(1, 1);
 	private readonly Dictionary<string, List<LampSample>> _samples = new(StringComparer.OrdinalIgnoreCase);
+	private readonly CancellationTokenSource _stopping = new();
 
 	private DateTimeOffset? _askedAt;
 	private DateTimeOffset? _coveredFrom;
@@ -46,7 +47,7 @@ public sealed class RecordedLevels
 		{
 			DateTimeOffset now = _clock();
 			if (lamps.Count > 0 && (_askedAt is null || now - _askedAt >= RefreshEvery))
-				await AskAsync(lamps, now, cancel).ConfigureAwait(false);
+				await AskAsync(lamps, now).ConfigureAwait(false);
 
 			Dictionary<string, IReadOnlyList<LampSample>> read = new(StringComparer.OrdinalIgnoreCase);
 
@@ -62,10 +63,12 @@ public sealed class RecordedLevels
 		}
 	}
 
-	private async Task AskAsync(IReadOnlyCollection<string> lamps, DateTimeOffset now, CancellationToken cancel)
-	{
-		_askedAt = now;
+	// Cancelled, not disposed: a read in flight still asks for its token.
+	public void Dispose() => _stopping.Cancel();
 
+	// Shared by every page, so it runs on this singleton's token: a page closing must not cancel the others' read.
+	private async Task AskAsync(IReadOnlyCollection<string> lamps, DateTimeOffset now)
+	{
 		// A lamp not asked for before needs the whole day, and then every lamp is asked from the day's start in one call.
 		bool whole = _coveredFrom is null || lamps.Any(lamp => !_samples.ContainsKey(lamp));
 		DateTimeOffset since = whole ? now - Span : _coveredFrom!.Value;
@@ -73,19 +76,31 @@ public sealed class RecordedLevels
 		JsonElement? answer;
 		try
 		{
-			answer = await _recorder.ReadAsync(lamps, since, cancel).ConfigureAwait(false);
+			answer = await _recorder.ReadAsync(lamps, since, _stopping.Token).ConfigureAwait(false);
 		}
-		catch (Exception error) when (error is not OperationCanceledException)
+		catch (OperationCanceledException)
 		{
+			// Unanswered, so not stamped: the next caller asks again.
+			return;
+		}
+		catch (Exception error)
+		{
+			_askedAt = now;
 			_logger.LogWarning(error, "The recorder could not be read for the room graphs; trying again in {Minutes} minutes.", RefreshEvery.TotalMinutes);
 			return;
 		}
 
+		_askedAt = now;
+
 		if (answer is not { ValueKind: JsonValueKind.Object } rows)
 			return;
 
+		// A lamp left out of this ask is not covered to now; dropping it makes its return a whole-day read.
 		if (whole)
 			_samples.Clear();
+		else
+			foreach (string left in _samples.Keys.Where(lamp => !lamps.Contains(lamp, StringComparer.OrdinalIgnoreCase)).ToList())
+				_samples.Remove(left);
 
 		foreach (string lamp in lamps)
 			if (!_samples.ContainsKey(lamp))

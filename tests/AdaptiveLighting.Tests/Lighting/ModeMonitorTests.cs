@@ -93,6 +93,12 @@ public sealed class ModeMonitorTests
 
 		FakeHaContext ha = new FakeHaContext();
 		global ??= new GlobalConfig { CircadianTickSeconds = 60, HouseMode = Mode() };
+
+		// A scene Home Assistant does not have reads as none.
+		foreach (HouseModeOptionConfig option in global.HouseMode?.Options ?? [])
+			if (option.Scene is { Length: > 0 } scene)
+				ha.SetState(scene, "unknown");
+
 		seed?.Invoke(ha);
 
 		FakeLastPeriodStore note = lastPeriod as FakeLastPeriodStore ?? new FakeLastPeriodStore();

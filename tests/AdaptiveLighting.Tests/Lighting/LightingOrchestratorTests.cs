@@ -31,6 +31,11 @@ public sealed class LightingOrchestratorTests
 		ha.SetState(Select, selectState);
 		ha.SetState(Master, paused ? "off" : "on");
 
+		// A scene Home Assistant does not have reads as none.
+		foreach (HouseModeOptionConfig option in houseMode.Options)
+			if (option.Scene is { Length: > 0 } scene)
+				ha.SetState(scene, "unknown");
+
 		AdaptiveLightingConfig config = new AdaptiveLightingConfig
 		{
 			Global = new GlobalConfig
@@ -413,6 +418,7 @@ public sealed class LightingOrchestratorTests
 		ha.SetState(Select, "Normal");
 		ha.SetState(Stue, "on");
 		ha.SetState(StueMotion, "off");
+		ha.SetState("scene.natt", "unknown");
 
 		HouseModeConfig mode = new()
 		{

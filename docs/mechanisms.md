@@ -298,7 +298,8 @@ the host. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not 
   are read on every evaluation, so an entity that appears later takes effect without a restart.
 - In the house section an unknown person, house-mode scene, `ActivateWhileOn` entity or presence-reset sensor is a
   warning. None can move the house by itself: an unknown `ActivateWhileOn` entity is not on, an unknown reset
-  sensor never fires, an unknown scene is a failed service call, and `PresenceMonitor` leaves an unknown person out
+  sensor never fires, a scene with no state is no scene (`HouseModeRules.ActiveScene`), so Away still sweeps,
+  Guest holds nothing and the rooms keep their own levels, and `PresenceMonitor` leaves an unknown person out
   of who is home, so a list of only unknown people reads as home. An unknown house-mode select stays a document
   error: with no reading since start, the house would run as Normal whatever mode it is in.
 - An area error is words only. Whether a room runs is `AreaEntityResolver.TryResolve`'s answer. An area that
@@ -642,8 +643,10 @@ last option the engine wrote to each select, recorded in `SelectMirror.Ensure`, 
 `SelectWrites` is process memory, so after a restart an engine-set mode reads as set in Home Assistant.
 
 The yellow (i) shows when the engine decides, the mode in force is not Normal, and nothing can move it off: no
-reset with a Normal option to return to, no period that sets another mode, and no `ActivateWhileOn` entity on
-any option. The quiet-time switch is not counted, because it acts only from Normal.
+reset with a Normal option to return to, no period that sets another mode, and no `ActivateWhileOn` switch
+holding the mode now. A forcing switch never writes the select, so it ends only the mode it holds; a mode the
+select stands on is not ended by any option's switch. The quiet-time switch is not counted, because it acts only
+from Normal.
 
 ### The house-mode select is the only thing that decides away
 
@@ -1716,8 +1719,10 @@ Measured against NetDaemon 26.36.0, its own code and its runtime driven in `Stea
   given up after 15 s. It replaces a registration, so it has to follow `UseNetDaemonRuntime`.
 - **The runtime reads the house and constructs the apps once per `OnConnect`, and disposes them per
   `OnDisconnect`.** The lighting app's `Attach` and `Reload` are therefore the once-per-connection start. The
-  runner emits one of each per connection and per outage, so an outage is one "disconnected" line from
-  NetDaemon, and no line per attempt.
+  runner emits one `OnConnect` per connection and one `OnDisconnect` per failed attempt, so NetDaemon logs one
+  "disconnected" Info line every 5 s during an outage. The repeat is needed: the runtime disposes only apps
+  already loaded, so apps that finish loading after the close are taken down by the next attempt's
+  `OnDisconnect`; otherwise the next connect skips loading and the state cache stays on the dead connection.
 - **"Home Assistant is starting" is a fact the connection hears.** Home Assistant answers the socket, accepts
   the token and reports a state other than `RUNNING`; the client turns that into `DisconnectReason.NotReady`.
   Any other failure is "Waiting for Home Assistant". The house page's banner shows which.

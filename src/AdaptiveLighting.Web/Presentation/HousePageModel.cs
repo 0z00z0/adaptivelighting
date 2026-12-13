@@ -1284,7 +1284,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 			return HouseModeStatus.Of(
 				_config.Global.HouseMode,
 				_config.Periods,
-				ActiveModeValue,
+				_catalog.CurrentStateOf(entity),
 				_catalog.ReadingOf(entity).LastChanged,
 				forced,
 				forcingId is null ? null : _catalog.FriendlyNameOrId(forcingId),

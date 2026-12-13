@@ -256,4 +256,63 @@ public sealed class AreaSnapshotCacheTests
 			Directory.Delete(directory, recursive: true);
 		}
 	}
+
+	[TestMethod]
+	public async Task A_Late_Report_From_A_Removed_Room_Is_Refused_And_One_From_A_Switched_Off_Room_Is_Kept()
+	{
+		string directory = Path.Combine(Path.GetTempPath(), $"lighting-tests-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(directory);
+
+		try
+		{
+			FakeHaContext ha = new();
+			ha.SetState("light.lounge", "off");
+			ha.SetState("light.hall", "off");
+
+			LightingEngineHost host = new(
+				new LightingConfigStore(Path.Combine(directory, "AdaptiveLighting.yaml"), NullLogger<LightingConfigStore>.Instance),
+				NullLoggerFactory.Instance);
+
+			TestScheduler scheduler = new();
+			scheduler.AdvanceTo(new DateTimeOffset(2026, 1, 15, 20, 0, 0, TimeSpan.Zero).Ticks);
+			host.Attach(ha, new FakeHaRegistry(), scheduler);
+
+			await using ServiceProvider provider = new ServiceCollection().AddSingleton<IHaContext>(ha).BuildServiceProvider();
+			AreaSnapshotCache cache = new(
+				provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<AreaSnapshotCache>.Instance, new ActivityLog(), host);
+			await cache.StartAsync(CancellationToken.None);
+
+			AdaptiveLightingConfig config = new()
+			{
+				ConfigName = "Adaptive lighting [test]",
+				Periods = [new TimePeriodConfig { Id = "period_001", Name = "day", Start = "06:00", BrightnessPct = 80, ColorTempKelvin = 3500 }],
+				Areas =
+				[
+					new AreaConfig { Name = "Lounge", Id = "room_001", Lights = ["light.lounge"] },
+					new AreaConfig { Name = "Hall", Id = "room_002", Lights = ["light.hall"] }
+				]
+			};
+
+			Assert.AreEqual(SaveStatus.Saved, host.Save(config).Status);
+			List<(string Type, object? Data)> sent = [.. ha.SentEvents];
+
+			config.Areas[0].Enabled = false;
+			config.Areas.RemoveAt(1);
+			Assert.AreEqual(SaveStatus.Saved, host.Save(config).Status);
+
+			// Sent by the replaced engine, echoed by Home Assistant after the rebuild.
+			foreach ((string type, object? data) in sent)
+				ha.RaiseEvent(type, data);
+
+			Assert.IsNull(cache.Find("room_002"), "a room the document no longer holds shows no card");
+			Assert.IsNotNull(cache.Find("room_001"), "a switched-off room is still filed for the activity log");
+
+			await cache.DisposeAsync();
+			host.Dispose();
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+	}
 }

@@ -1898,9 +1898,19 @@ select.cell.wide {
 /* Every container that can hold an (i) must be a positioning context, or its panel falls back to the viewport
    and lands bottom-left. .field/.pfield cover the area, period and settings forms; the housemode-* ones cover
    the house-mode option cards; .section-head covers a sub-section header like "Mode options"; .srow covers
-   every settings row, whose whole explanation is behind its (i). */
-.field, .pfield, .housemode-field, .housemode-resets-head, .section-head, .srow {
+   every settings row, whose whole explanation is behind its (i). An icon-only wrapper is no host: the panel
+   takes the icon's 18px width. */
+.field, .pfield, .housemode-field, .housemode-resets-head, .section-head, .srow,
+.gear-kind-head, .gear-scope, .panel-actions, .status-row, .lvl {
 	position: relative;
+}
+
+/* The row's right-hand column: opened from the left edge, the panel lands far from its icon. */
+@media (min-width: 561px) {
+	.lvl-act .info-panel {
+		left: auto;
+		right: 0;
+	}
 }
 
 .field-label {

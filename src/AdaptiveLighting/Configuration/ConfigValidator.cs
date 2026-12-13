@@ -29,7 +29,7 @@ public static class ConfigValidator
 		PeriodSelectRules.Validate(config, known.KnownEntityIds, known.LivePeriodSelectOptions, result);
 		AreaRules.ValidateSettings("Defaults", config.Defaults, result);
 		AreaRules.Validate(config, known.KnownEntityIds, known.KnownAreaIds, result);
-		LightGroupRules.Validate(config, known.LeavesOf, result);
+		LightGroupRules.Validate(config, known.LeavesOf, known.KeptLeavesOf, result);
 		GlobalSettingsRules.ValidateOutdoorLuxOptIn(config, result);
 		GlobalSettingsRules.ValidateLuxBrightnessSource(config, result);
 		GlobalSettingsRules.ValidateRetiredKeys(known.RetiredKeys, result);

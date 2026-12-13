@@ -273,8 +273,9 @@ house with no Away option never becomes away, and never runs the lights-off swee
 
 If the dropdown is unavailable, the house holds the mode it last read. If Home Assistant does not
 know it at all, the settings show an error and nothing runs until it is fixed. There is no fallback to
-the trackers. An unknown scene, *Activate while on* entity or reset sensor only warns: it never
-moves the house.
+the trackers. An unknown scene, *Activate while on* entity or reset sensor only warns. A mode whose
+scene Home Assistant does not have still changes the house, and the rooms behave as if the mode
+named no scene: Away still switches the lights off.
 
 ---
 

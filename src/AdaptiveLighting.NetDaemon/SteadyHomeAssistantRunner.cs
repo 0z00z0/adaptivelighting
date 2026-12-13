@@ -68,7 +68,7 @@ internal sealed class SteadyHomeAssistantRunner : IHomeAssistantRunner
 	{
 		using CancellationTokenSource stopping = CancellationTokenSource.CreateLinkedTokenSource(_disposing.Token, cancelToken);
 
-		// Set from the first failure until the next connection, so an outage logs and reports once.
+		// Set from the first failure until the next connection, so this runner logs an outage once.
 		bool down = false;
 
 		while (!stopping.IsCancellationRequested)
@@ -124,11 +124,13 @@ internal sealed class SteadyHomeAssistantRunner : IHomeAssistantRunner
 
 			if (!down)
 			{
-				// Debug: NetDaemon's runtime already logs the one line an outage gets, on this OnDisconnect.
 				down = true;
 				_logger.LogDebug("Home Assistant is not answering ({Reason}); trying again every {Seconds} s.", reason, _interval.TotalSeconds);
-				_onDisconnect.OnNext(reason);
 			}
+
+			// Every attempt: the runtime disposes only apps already loaded, so apps that finish loading after the
+			// close are taken down by a later one. The runtime logs one Info line per call.
+			_onDisconnect.OnNext(reason);
 
 			try
 			{
