@@ -389,7 +389,6 @@ public sealed class ConfigValidatorTests
 			}
 		];
 
-		// The house's own sun entity is checked against this list too, so a list without it is a house with no sun.
 		ValidationResult result = ConfigValidator.Validate(
 			config,
 			new ValidationContext { KnownEntityIds = ["scene.stue_kveld", "scene.stue_natt", "sun.sun"] });
@@ -678,20 +677,22 @@ public sealed class ConfigValidatorTests
 	}
 
 	[TestMethod]
-	[DataRow("Lights")]
+	[DataRow("Lamps")]
 	[DataRow("Motion sensors")]
 	[DataRow("Light dimly when these see movement")]
-	[DataRow("Light-level sensor")]
+	[DataRow("Light-level sensors")]
+	[DataRow("Daylight sensor")]
 	public void An_Unknown_Lamp_Or_Sensor_Warns_And_Never_Costs_The_Room(string field)
 	{
 		AreaConfig room = new() { Name = "Z", AreaId = "stue" };
 
 		switch (field)
 		{
-			case "Lights": room.Lights = ["light.ghost"]; break;
+			case "Lamps": room.Lights = ["light.ghost"]; break;
 			case "Motion sensors": room.MotionSensors = ["light.ghost"]; break;
 			case "Light dimly when these see movement": room.LeadInSensors = ["light.ghost"]; break;
-			default: room.LuxSensor = "light.ghost"; break;
+			case "Light-level sensors": room.LuxSensor = "light.ghost"; break;
+			default: room.DaylightSensor = "light.ghost"; break;
 		}
 
 		AdaptiveLightingConfig config = Minimal();
@@ -1123,6 +1124,21 @@ public sealed class ConfigValidatorTests
 		AdaptiveLightingConfig known = WithHouseMode();
 		known.Global.HouseMode!.OptionFor("Borte")!.ActivateWhileOn = ["input_boolean.sover"];
 		Assert.IsTrue(ConfigValidator.Validate(known).IsValid, "a valid boolean-ish activation entity is accepted");
+	}
+
+	// The engine reads no forcing entity on Normal, so warning each one as if it could turn the mode on misleads.
+	[TestMethod]
+	public void ActivateWhileOn_OnANormalOption_WarnsOnceThatItIsInert_AndNotPerEntity()
+	{
+		AdaptiveLightingConfig config = WithHouseMode();
+		config.Global.HouseMode!.OptionFor("Normal")!.ActivateWhileOn = ["input_boolean.ghost", "light.not_a_toggle"];
+
+		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { KnownEntityIds = ["input_select.husmodus"] });
+
+		Assert.IsTrue(result.IsValid);
+		Assert.IsFalse(result.Warnings.Any(w => w.Contains("never turns the mode on", StringComparison.Ordinal)), "no unknown-entity warning");
+		Assert.IsFalse(result.Warnings.Any(w => w.Contains("cannot turn the mode on", StringComparison.Ordinal)), "no wrong-domain warning");
+		Assert.AreEqual(1, result.Warnings.Count(w => w.Contains("ActivateWhileOn", StringComparison.Ordinal) && w.Contains("inert", StringComparison.Ordinal)));
 	}
 
 	[TestMethod]

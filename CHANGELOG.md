@@ -23,6 +23,9 @@ against each other.
 - The daylight sensor list can be widened to the whole house again.
 - The help panels on the room card open under their icons.
 - A late report from a removed room no longer brings its lane back.
+- A select left alone because something else keeps setting it back stays alone for the whole 5 minutes, even when a save rebuilds the engine inside them.
+- A *Normal* house-mode option that still lists switches to turn it on gets one warning that they do nothing, instead of one warning per switch as if it could.
+- A room's unknown-entity warnings name the lists by their labels on the room page, *Lamps* and *Light-level sensors*, and an unknown daylight sensor now warns too.
 
 ## [2026.12.5] - 2026-12-11
 

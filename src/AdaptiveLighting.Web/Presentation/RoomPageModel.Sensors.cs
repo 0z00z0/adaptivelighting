@@ -54,7 +54,7 @@ public sealed partial class RoomPageModel
 
 	private static bool IsLightLevel(string entityId) => entityId.HasDomain("sensor");
 
-	/// <summary>Sets where the lamps come from. Specific starts from what the room uses now.</summary>
+	/// <summary>Sets where the lamps come from.</summary>
 	public Task SetLightsChoice(SensorChoice choice)
 	{
 		if (Area is not { } room || choice == LightsChoice || choice is SensorChoice.None)
@@ -66,7 +66,7 @@ public sealed partial class RoomPageModel
 		return MarkDirty();
 	}
 
-	/// <summary>Sets where the motion sensors come from. Specific starts from what the room uses now.</summary>
+	/// <summary>Sets where the motion sensors come from.</summary>
 	public Task SetMotionChoice(SensorChoice choice)
 	{
 		if (Area is not { } room || choice == MotionChoice)
@@ -79,7 +79,7 @@ public sealed partial class RoomPageModel
 		return MarkDirty();
 	}
 
-	/// <summary>Sets where the light-level sensor comes from. Specific starts from the first one the room uses now.</summary>
+	/// <summary>Sets where the light-level sensor comes from.</summary>
 	public Task SetLuxChoice(SensorChoice choice)
 	{
 		if (Area is not { } room || choice == LuxChoice)

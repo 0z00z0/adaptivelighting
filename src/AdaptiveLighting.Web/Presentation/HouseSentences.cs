@@ -119,7 +119,7 @@ public static class HouseSentences
 		return builder.Build();
 	}
 
-	/// <summary>What ends a mode, as short sentences. Only what the engine will actually do is named.</summary>
+	/// <summary>What the engine will do to end a mode, as short sentences.</summary>
 	public static string Ends(HouseModeOptionConfig option, HouseModeConfig houseMode, IReadOnlyList<TimePeriodConfig> periods)
 	{
 		ArgumentNullException.ThrowIfNull(option);

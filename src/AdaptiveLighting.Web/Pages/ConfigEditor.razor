@@ -228,13 +228,10 @@ else
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
-		_model = new HousePageModel(Engine, Catalog, Location, HomeGeo, Cache, Modes, Logger);
+		_model = new HousePageModel(Engine, Catalog, Location, HomeGeo, Cache, Modes, Logger, work => InvokeAsync(work));
 		_model.Changed += Redraw;
 		_model.Start(SectionQuery);
-		Engine.HomeAssistantChanged += RefreshCatalog;
 	}
-
-	private void RefreshCatalog() => _ = InvokeAsync(Model.RefreshCatalog);
 
 	/// <summary>The icon this design gives a section.</summary>
 	private static string IconOf(HouseSection section) => section switch
@@ -264,7 +261,6 @@ else
 		if (_model is null)
 			return;
 
-		Engine.HomeAssistantChanged -= RefreshCatalog;
 		_model.Changed -= Redraw;
 		_model.Dispose();
 	}

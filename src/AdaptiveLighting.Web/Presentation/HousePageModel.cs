@@ -47,6 +47,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	private readonly AreaSnapshotCache _cache;
 	private readonly ModeService _modes;
 	private readonly ILogger _logger;
+	private readonly Func<Action, Task> _dispatch;
 
 	private AdaptiveLightingConfig _config = new();
 
@@ -104,7 +105,8 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		HomeLocation homeGeo,
 		AreaSnapshotCache cache,
 		ModeService modes,
-		ILogger<HousePageModel> logger)
+		ILogger<HousePageModel> logger,
+		Func<Action, Task>? dispatch = null)
 	{
 		_engine = engine ?? throw new ArgumentNullException(nameof(engine));
 		_catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -113,6 +115,13 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		_cache = cache ?? throw new ArgumentNullException(nameof(cache));
 		_modes = modes ?? throw new ArgumentNullException(nameof(modes));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+		// The reconnect fires on Home Assistant's thread; a design passes its render-thread hop, a test runs inline.
+		_dispatch = dispatch ?? (work =>
+		{
+			work();
+			return Task.CompletedTask;
+		});
 	}
 
 	/// <summary>Raised whenever anything the interface draws has moved.</summary>
@@ -132,7 +141,16 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 		if (Resolve(sectionQuery) is { } requested)
 			Section = requested;
+
+		_engine.HomeAssistantChanged -= OnHomeAssistantChanged;
+		_engine.HomeAssistantChanged += OnHomeAssistantChanged;
 	}
+
+	private void OnHomeAssistantChanged() => _ = _dispatch(() =>
+	{
+		RefreshCatalog();
+		Notify();
+	});
 
 	// ---- the document, for the shared controls that draw configuration objects ----
 
@@ -329,7 +347,11 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	}
 
 	/// <inheritdoc/>
-	public void Dispose() => ClearConfirmation();
+	public void Dispose()
+	{
+		_engine.HomeAssistantChanged -= OnHomeAssistantChanged;
+		ClearConfirmation();
+	}
 
 	private void Notify() => Changed?.Invoke();
 

@@ -84,7 +84,7 @@ internal static class GlobalSettingsRules
 	}
 
 	/// <summary>A label setting whose value is not a label id the house has. That rule matches nothing.</summary>
-	// A warning, like an unknown sun or lux sensor: the house runs, and refusing the save would block the fix.
+	// A warning, like an unknown lux sensor: the house runs, and refusing the save would block the fix.
 	internal static void ValidateLabelsAreIds(
 		GlobalConfig global,
 		IReadOnlyCollection<string>? knownLabelIds,

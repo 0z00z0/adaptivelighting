@@ -289,7 +289,8 @@ the host. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not 
 
 - An id Home Assistant does not know in any entity field of a room is an area warning, not an area error: the
   resolver takes the ids as written. Every message names the field by its label on the room page; the settings
-  notice links to the room.
+  notice links to the room. The two per-room scenes are the exception: their warnings name the stored key
+  (`SceneOnMotion`, `SceneWhenEmpty`) and carry no room link.
 - A room whose only listed lamp is unknown runs and lights nothing. The pages show the warning and the lamp.
 - Unknown lamps and motion sensors listed by hand still replace what discovery would find.
 - A room whose listed light-level sensor reports nothing counts as dark under `Lux` and `Either`.
@@ -628,7 +629,9 @@ own and answer differently from every room.
 but the sleep period. The House modes editor shows a setting only where `Uses` says so, and the engine reads
 the forcing entities, the resets and the quiet-time switch through `ForcingEntitiesOf`, `ResetPeriodOf`,
 `ResetsOnMovement` and `NoMovementMinutesOf`. A value a kind does not use stays in the file, so switching the
-kind back restores it, and it does nothing meanwhile, whether the editor or a hand put it there.
+kind back restores it, and it does nothing meanwhile, whether the editor or a hand put it there. Choosing
+Normal in the editor is the exception: it clears the sleep period, the resets, the forcing entities and the
+quiet-time switch.
 
 **Reset on movement** is three choices over the same two fields: never (`ResetOnPresence` false), any motion
 sensor (true, empty list) and specific sensors (true, a list). Never and any sensor clear the list. Specific
@@ -1144,7 +1147,8 @@ write to the same select within 10 s, warns once that something else is writing 
 what was wanted, and writes nothing for 5 minutes; the first change or tick after that is answered again. A
 single hand change is still put right at once, and a select that never echoes, retried once per tick, reaches
 the limit only with a tick under 5 s. Both mirrors share the bound, so a loop costs at most three writes and
-one warning per 5 minutes.
+one warning per 5 minutes. The pause belongs to the select, not the mirror, so the new mirrors a save builds
+inside it stay quiet too.
 
 The pause also shows on the house page. `SelectMirror` records when it ends in `SelectWrites`, beside the last
 option written, and `HousePageModel.PeriodSelectPausedNote` and `HouseModePausedNote` read it against the clock
@@ -1744,9 +1748,10 @@ unknown.
   tile reads failed. The room page shows the same notice in place of "will be skipped".
 - After every rebuild `AreaSnapshotCache` drops the card of each room that is not running, and ignores a late
   report for a failed one, so no page shows a failed room's last card.
-- A switched-off room is no failure anywhere: the validator checks none of its references, so it is never called
-  skipped or warned about, the room page shows no sensor, lamp or battery warning for it, and it is never in the
-  notification. It may be off because its hardware is gone.
+- A switched-off room is no failure anywhere: the validator checks none of its entity references, so it is never
+  called skipped or warned about for missing hardware, the room page shows no sensor, lamp or battery warning for
+  it, and it is never in the notification. It may be off because its hardware is gone. Its settings, level rows
+  and per-light levels are still checked, because those concern the document.
 
 An engine whose start throws anyway is disposed before the host reports the fault, or its rooms would keep
 commanding lights while the house reads as stopped.
@@ -1840,7 +1845,7 @@ under a fresh id. The three label settings (`ExcludeLabel`, `IncludeLabel`, `Mot
 - `LabelMatch.Carries` compares ids and nothing else. A value that is not a label id matches nothing.
 - The engine, the catalog and the last-seen cache all match through ids; no path falls back to a name.
 - A set value that is not a label id the house has raises one validator warning naming the setting. Never an
-  error: like an unknown sun or lux sensor, the house keeps running and that one rule matches nothing.
+  error: like an unknown lux sensor, the house keeps running and that one rule matches nothing.
 - The pickers offer Home Assistant's labels only and store the id. A stored value no label has keeps an option
   of its own, so a briefly unreadable registry never empties the field.
 - Anywhere a label is shown to a person it shows the label's name, resolved from the id.

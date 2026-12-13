@@ -51,7 +51,7 @@ public sealed record SaveResult(SaveStatus Status, ValidationResult Validation, 
 	public bool Written => Status is SaveStatus.Saved;
 }
 
-/// <summary>Whether one room is running. <see cref="NotRunning"/> is no fault of the room: engine down, room off, excluded or unknown.</summary>
+/// <summary>Whether one room is running, where <see cref="NotRunning"/> (engine down, room off, excluded or unknown) is no fault of the room.</summary>
 public enum RoomRun
 {
 	Running,

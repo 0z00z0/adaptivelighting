@@ -194,18 +194,14 @@ else
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
-		_model = new HousePageModel(Engine, Catalog, Location, HomeGeo, Cache, Modes, Logger);
+		_model = new HousePageModel(Engine, Catalog, Location, HomeGeo, Cache, Modes, Logger, work => InvokeAsync(work));
 		_model.Changed += Redraw;
 		_model.Start(SectionQuery);
 
 		// The shared model opens on the rooms; this page opens on the house.
 		if (HousePageModel.Resolve(SectionQuery) is null)
 			_model.Show(HouseSection.House);
-
-		Engine.HomeAssistantChanged += RefreshCatalog;
 	}
-
-	private void RefreshCatalog() => _ = InvokeAsync(Model.RefreshCatalog);
 
 	private async Task ConfirmLeave(LocationChangingContext context)
 	{
@@ -224,7 +220,6 @@ else
 		if (_model is null)
 			return;
 
-		Engine.HomeAssistantChanged -= RefreshCatalog;
 		_model.Changed -= Redraw;
 		_model.Dispose();
 	}

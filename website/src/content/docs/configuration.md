@@ -259,8 +259,8 @@ option is then tagged here.
 | **Do not reset during the first …** | Movement is ignored for this long after the mode is set, so walking out of the door does not cancel it. 0 to 120 min. | `ResetPresenceGraceMinutes` (default 15 min) |
 
 Each option shows only the settings its kind uses: Normal takes only a scene, and only Sleep holds rooms
-to a period. A value its kind does not use stays in the file and does nothing. Reset triggers combine:
-the first to happen wins. With none the mode stays until the house mode is changed.
+to a period. A value its kind does not use stays in the file and does nothing; choosing Normal clears the
+sleep period, the resets and what turns the mode on. Reset triggers combine: the first to happen wins. With none the mode stays until the house mode is changed.
 
 Pairing *Switch to this mode after no movement* with *Reset on movement* gives the usual loop: empty for six
 hours → Away, someone moves → Normal.

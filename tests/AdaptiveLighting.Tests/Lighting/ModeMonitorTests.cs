@@ -1286,58 +1286,99 @@ public sealed class ModeMonitorTests
 			"the flip is seen at once, and the engine says what the period actually is");
 	}
 
-	// Something outside the engine sets the select back after every write. Each flip is a state change the engine
-	// answers with another write, so unbounded this runs at Home Assistant's round-trip speed.
-	[TestMethod]
-	public void PeriodSelect_SetBackAfterEveryWrite_StopsAfterAFewWrites_WarnsOnce_ReportsThePause_AndTriesAgainLater()
+	// The pause is shared per select for the whole process, and tests run in parallel, so each looping test owns
+	// its select.
+	private static GlobalConfig LoopingPeriodSelect(string entity)
 	{
-		RecordingLogger logger = new();
+		GlobalConfig global = WithPeriodSelect(PeriodAuthority.AdaptiveLighting, PeriodsInNorwegian());
+		global.PeriodSelect!.Entity = entity;
+		return global;
+	}
+
+	private static Rig LoopingRig(string entity, DateTimeOffset startAt, ILogger logger, out Action pump)
+	{
 		Queue<string> echoes = new();
 
-		Rig rig = Build(WithPeriodSelect(PeriodAuthority.AdaptiveLighting, PeriodsInNorwegian()), startAt: Evening,
+		Rig rig = Build(LoopingPeriodSelect(entity), startAt: startAt,
 			seed: ha =>
 			{
 				ha.SetState(Select, "Hjemme");
-				ha.SetState(PeriodSelect, "Morgen");
+				ha.SetState(entity, "Morgen");
 			},
 			logger: logger);
 
 		rig.Ha.WhenCalled = call =>
 		{
-			if (call.Target?.EntityIds?.Contains(PeriodSelect) == true && call.Option() is { } option)
+			if (call.Target?.EntityIds?.Contains(entity) == true && call.Option() is { } option)
 				echoes.Enqueue(option);
 		};
 
 		// Drained here, not inside the call, so an unbounded loop ends the test instead of the stack.
-		void Pump()
+		pump = () =>
 		{
 			for (int round = 0; round < 500 && echoes.TryDequeue(out string? written); round++)
 			{
-				rig.Ha.Trigger(PeriodSelect, written);
-				rig.Ha.Trigger(PeriodSelect, "Morgen");
+				rig.Ha.Trigger(entity, written);
+				rig.Ha.Trigger(entity, "Morgen");
 			}
-		}
+		};
+
+		return rig;
+	}
+
+	private static int SelectCallsTo(FakeHaContext ha, string entity, string option) =>
+		ha.Calls.Count(c => c.Domain == "input_select" && c.Service == "select_option"
+			&& c.Target?.EntityIds?.Contains(entity) == true && c.Option() == option);
+
+	// Something outside the engine sets the select back after every write. Each flip is a state change the engine
+	// answers with another write, so unbounded this runs at Home Assistant's round-trip speed.
+	[TestMethod]
+	public void PeriodSelect_SetBackAfterEveryWrite_StopsAfterAFewWrites_WarnsOnce_ReportsThePause_AndTriesAgainLater()
+	{
+		const string Looping = "input_select.looping_period";
+		RecordingLogger logger = new();
+		Rig rig = LoopingRig(Looping, Evening, logger, out Action pump);
 
 		rig.Monitor.Start();
-		Pump();
+		pump();
 
-		Assert.AreEqual(3, PeriodSelectCalls(rig.Ha, "Kveld"), "three writes, then it stops asking");
-		Assert.IsTrue(SelectWrites.IsPaused(PeriodSelect, rig.Scheduler.Now), "the page reads the pause from here");
+		Assert.AreEqual(3, SelectCallsTo(rig.Ha, Looping, "Kveld"), "three writes, then it stops asking");
+		Assert.IsTrue(SelectWrites.IsPaused(Looping, rig.Scheduler.Now), "the page reads the pause from here");
 		Assert.IsFalse(SelectWrites.IsPaused("input_select.another_select", rig.Scheduler.Now), "only the select that looped");
 		Assert.AreEqual(1, logger.Warnings.Count, "one warning for the whole burst");
-		StringAssert.Contains(logger.Warnings[0], PeriodSelect);
+		StringAssert.Contains(logger.Warnings[0], Looping);
 		StringAssert.Contains(logger.Warnings[0], "'Morgen'");
 		StringAssert.Contains(logger.Warnings[0], "'Kveld'");
 
 		Advance(rig, TimeSpan.FromMinutes(4));
-		Pump();
-		Assert.AreEqual(3, PeriodSelectCalls(rig.Ha, "Kveld"), "the ticks inside the pause write nothing");
-		Assert.IsTrue(SelectWrites.IsPaused(PeriodSelect, rig.Scheduler.Now), "still paused inside the five minutes");
+		pump();
+		Assert.AreEqual(3, SelectCallsTo(rig.Ha, Looping, "Kveld"), "the ticks inside the pause write nothing");
+		Assert.IsTrue(SelectWrites.IsPaused(Looping, rig.Scheduler.Now), "still paused inside the five minutes");
 
 		Advance(rig, TimeSpan.FromMinutes(1));   // the tick at the end of the pause
-		Pump();
-		Assert.AreEqual(6, PeriodSelectCalls(rig.Ha, "Kveld"), "after the pause it tries again, and stops again");
+		pump();
+		Assert.AreEqual(6, SelectCallsTo(rig.Ha, Looping, "Kveld"), "after the pause it tries again, and stops again");
 		Assert.AreEqual(2, logger.Warnings.Count, "one warning per pause");
+	}
+
+	// Every save builds a new orchestrator and with it new mirrors.
+	[TestMethod]
+	public void PeriodSelect_PausedByALoop_StaysPausedForAMonitorBuiltBySaveInsideThePause()
+	{
+		const string Looping = "input_select.looping_period_across_save";
+		RecordingLogger first = new();
+		Rig before = LoopingRig(Looping, Evening, first, out Action pumpBefore);
+		before.Monitor.Start();
+		pumpBefore();
+		Assert.AreEqual(3, SelectCallsTo(before.Ha, Looping, "Kveld"), "the loop is stopped first");
+
+		RecordingLogger second = new();
+		Rig after = LoopingRig(Looping, Evening.AddMinutes(2), second, out Action pumpAfter);
+		after.Monitor.Start();
+		pumpAfter();
+
+		Assert.AreEqual(0, SelectCallsTo(after.Ha, Looping, "Kveld"), "the rebuilt monitor writes nothing inside the pause");
+		Assert.AreEqual(0, second.Warnings.Count, "and warns nothing more");
 	}
 
 	[TestMethod]
