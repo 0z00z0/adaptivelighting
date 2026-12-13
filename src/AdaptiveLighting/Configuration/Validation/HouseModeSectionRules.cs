@@ -257,9 +257,5 @@ internal static class HouseModeSectionRules
 				&& !liveSelectOptions.Any(live => live.SameName(option.Value)))
 				result.AddWarning(
 					$"HouseMode option {HelperOrphan.NoLongerOffered(option.Value)} — its kind and reset triggers are inert.");
-
-		foreach (string live in liveSelectOptions)
-			if (live is { Length: > 0 } && houseMode.OptionFor(live) is null)
-				result.AddWarning($"The select offers option '{live}', which nothing has classified — it behaves as Normal.");
 	}
 }

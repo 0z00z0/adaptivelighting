@@ -137,6 +137,33 @@ public sealed class HousePageModelTests
 	}
 
 	[TestMethod]
+	public void The_Mode_Line_Follows_The_Live_Select()
+	{
+		const string ModeEntity = "input_select.mode_line";
+
+		AdaptiveLightingConfig document = Document();
+		document.Global.HouseMode = new HouseModeConfig
+		{
+			Entity = ModeEntity,
+			Options =
+			[
+				new HouseModeOptionConfig { Value = "Home", Kind = ModeKind.Normal },
+				new HouseModeOptionConfig { Value = "Sleep", Kind = ModeKind.Sleep }
+			]
+		};
+		FakeHaContext ha = new();
+		ha.SetState(ModeEntity, "Home");
+
+		HousePageModel model = Model(document, ha: ha);
+		model.Start(null);
+		Assert.AreEqual("Home", model.ModeStatus?.Mode);
+
+		ha.SetState(ModeEntity, "Sleep");
+
+		Assert.AreEqual("Sleep", model.ModeStatus?.Mode);
+	}
+
+	[TestMethod]
 	public void Moving_A_Room_Reaches_The_File_And_Comes_Back_In_That_Order()
 	{
 		HousePageModel model = Model(ThreeRooms());
@@ -400,7 +427,8 @@ public sealed class HousePageModelTests
 	private HousePageModel Model(
 		AdaptiveLightingConfig? document = null,
 		bool running = false,
-		IAreaRegistry? areas = null)
+		IAreaRegistry? areas = null,
+		FakeHaContext? ha = null)
 	{
 		_path = Path.Combine(Path.GetTempPath(), $"adaptive-lighting-house-{Guid.NewGuid():N}.yaml");
 		File.WriteAllText(_path, LightingConfigDocument.Serialize(document ?? Document()));
@@ -408,7 +436,7 @@ public sealed class HousePageModelTests
 		LightingConfigStore store = new(_path, NullLogger<LightingConfigStore>.Instance);
 		_engine = new LightingEngineHost(store, NullLoggerFactory.Instance);
 
-		FakeHaContext ha = new();
+		ha ??= new FakeHaContext();
 		ha.SetState("light.stue_taklys", "off");
 
 		if (running)

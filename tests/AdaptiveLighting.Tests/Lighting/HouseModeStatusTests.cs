@@ -8,6 +8,22 @@ public sealed class HouseModeStatusTests
 {
 	private static readonly DateTimeOffset Now = new(2026, 12, 11, 20, 0, 0, TimeSpan.FromHours(1));
 
+	// +01:00 in winter, +02:00 in summer; named so a run in UTC reads the same.
+	private static readonly TimeZoneInfo Zone = TimeZoneInfo.CreateCustomTimeZone(
+		"Test/Summer",
+		TimeSpan.FromHours(1),
+		"Test/Summer",
+		"Test/Summer",
+		"Test/Summer-Summer",
+		[
+			TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+				new DateTime(2000, 1, 1),
+				DateTime.MaxValue.Date,
+				TimeSpan.FromHours(1),
+				TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 5, DayOfWeek.Sunday),
+				TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 3, 0, 0), 10, 5, DayOfWeek.Sunday))
+		]);
+
 	private static HouseModeConfig House(params HouseModeOptionConfig[] options) => new()
 	{
 		Entity = "input_select.husmodus",
@@ -15,7 +31,7 @@ public sealed class HouseModeStatusTests
 	};
 
 	private static HouseModeStatus Status(HouseModeConfig house, string value, ForcedMode? forced = null, SelectWrite? write = null, IReadOnlyList<TimePeriodConfig>? periods = null) =>
-		HouseModeStatus.Of(house, periods ?? [], value, Now.AddMinutes(-30), forced, "Bedside", Now.AddHours(-2), write, Now)!;
+		HouseModeStatus.Of(house, periods ?? [], value, Now.AddMinutes(-30), forced, "Bedside", Now.AddHours(-2), write, Now, Zone)!;
 
 	[TestMethod]
 	public void A_Mode_Nothing_Can_End_Is_Flagged()
@@ -84,9 +100,30 @@ public sealed class HouseModeStatusTests
 	[TestMethod]
 	public void A_Change_Before_Today_Carries_Its_Date()
 	{
-		HouseModeStatus status = HouseModeStatus.Of(House(), [], "Hjemme", Now.AddDays(-1), null, null, null, null, Now)!;
+		HouseModeStatus status = HouseModeStatus.Of(House(), [], "Hjemme", Now.AddDays(-1), null, null, null, null, Now, Zone)!;
 
 		Assert.AreEqual("since 2026-12-10 20:00", status.Since);
+	}
+
+	[TestMethod]
+	public void A_Change_Before_A_Clock_Change_Reads_In_That_Day_Offset()
+	{
+		DateTimeOffset summerChange = new(2026, 7, 1, 18, 0, 0, TimeSpan.Zero);
+
+		HouseModeStatus status = HouseModeStatus.Of(House(), [], "Hjemme", summerChange, null, null, null, null, Now, Zone)!;
+
+		Assert.AreEqual("since 2026-07-01 20:00", status.Since);
+	}
+
+	[TestMethod]
+	public void A_Mode_Only_Its_Own_Switch_Selects_Is_Still_Flagged()
+	{
+		HouseModeConfig house = House(new HouseModeOptionConfig { Value = "Natt", Kind = ModeKind.Sleep, ActivateWhileOn = ["input_boolean.sover"] });
+
+		Assert.IsTrue(Status(house, "Natt").Stuck, "the select stands on the mode and no switch holds it");
+		Assert.IsFalse(
+			Status(house, "Hjemme", new ForcedMode(ModeKind.Sleep, "Natt", ModeForceSource.WhileEntityOn, "input_boolean.sover")).Stuck,
+			"a switch holding the mode ends it when it goes off");
 	}
 
 	// ===================== the per-kind table =====================

@@ -12,6 +12,18 @@ against each other.
 
 ## [Unreleased]
 
+- A room whose light group names a Home Assistant group split around a left-out lamp runs again while an unavailable member of that group is held back; it was reported as failed, and its room page no longer breaks on an unexpected error from the room check.
+- A left-out lamp inside two Home Assistant groups used by two light groups of one room no longer refuses the save as a lamp in two groups.
+- A house-mode scene Home Assistant does not have counts as no scene: Away still switches the lights off, Guest holds no room, and Sleep and Normal re-aim the rooms.
+- An engine that finished starting just after Home Assistant dropped the connection starts again when it returns, instead of hearing no state change until the add-on restarts; the add-on log gets one "disconnected" line per 5 s attempt during an outage.
+- A house-mode option the dropdown offers with no row of its own no longer warns that nothing has classified it.
+- The day graph of a room tile no longer stops on a cancelled or failed read of the recorder, and a room back on the dashboard has its gap read.
+- The house page's "since" time follows the house's time zone, and the mode line follows the house-mode select as it changes.
+- The notice that nothing ends a house mode no longer counts the mode's own switch.
+- The daylight sensor list can be widened to the whole house again.
+- The help panels on the room card open under their icons.
+- A late report from a removed room no longer brings its lane back.
+
 ## [2026.12.5] - 2026-12-11
 
 - The house page shows when the engine is leaving the time-of-day select or the house-mode select alone because something else keeps setting it back: a yellow (i) beside the select's label, in both designs, whose panel names the select and says lighting waits and tries again later.

@@ -501,6 +501,12 @@ public sealed class HaCatalog
 			IsHomeAssistantReady = false;
 			return new AreaPreview(null, "Home Assistant is not connected yet, so discovery cannot be previewed.");
 		}
+		catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
+		{
+			// The engine catches the same throw per room; uncaught here it takes the room page down.
+			_logger.LogWarning(exception, "Area {Area} could not be previewed.", area.AreaId);
+			return new AreaPreview(null, $"The room could not be set up: {exception.Message}");
+		}
 	}
 
 	/// <summary>Works out what setting <paramref name="scope"/> up again would do, against the house as it is.</summary>

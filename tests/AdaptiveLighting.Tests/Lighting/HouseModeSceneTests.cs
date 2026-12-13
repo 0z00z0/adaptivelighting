@@ -17,9 +17,10 @@ public sealed class HouseModeSceneTests
 	private const string Select = "input_select.husmodus";
 	private const string NormalOption = "Normal";
 	private const string SleepOption = "Sover";
+	private const string AwayOption = "Borte";
 	private const string NightScene = "scene.natt";
 
-	private static Fixture Build(string? scene)
+	private static Fixture Build(string? scene, string? awayScene = null, bool scenesKnown = true)
 	{
 		HouseModeConfig houseMode = new()
 		{
@@ -28,7 +29,8 @@ public sealed class HouseModeSceneTests
 			Options =
 			[
 				new() { Value = NormalOption, Kind = ModeKind.Normal },
-				new() { Value = SleepOption, Kind = ModeKind.Sleep, Scene = scene }
+				new() { Value = SleepOption, Kind = ModeKind.Sleep, Scene = scene },
+				new() { Value = AwayOption, Kind = ModeKind.Away, Scene = awayScene }
 			]
 		};
 
@@ -46,6 +48,10 @@ public sealed class HouseModeSceneTests
 				ha.SetState(Light, "off");
 				ha.SetState(Motion, "off");
 				ha.SetState(Select, NormalOption);
+
+				// A scene never activated reads unknown in Home Assistant, and is still there.
+				foreach (string known in new[] { scene, awayScene }.OfType<string>().Where(_ => scenesKnown))
+					ha.SetState(known, "unknown");
 			})
 			.StartOrchestrator(config);
 	}
@@ -121,5 +127,18 @@ public sealed class HouseModeSceneTests
 
 		Assert.AreEqual(0, t.Actuator.Scenes.Count, "arranged: this mode fires no scene");
 		Assert.IsTrue(t.Actuator.Last is { On: true }, "the mode change is still a command for a room nothing else holds");
+	}
+
+	// The validator only warns about such a scene, so the house does enter Away with it.
+	[TestMethod]
+	public void An_Away_Scene_Home_Assistant_Does_Not_Have_Leaves_The_Sweep_To_Run()
+	{
+		Fixture t = Build(scene: null, awayScene: "scene.ghost", scenesKnown: false);
+		LightByMovement(t);
+
+		t.Ha.Trigger(Select, AwayOption);
+
+		Assert.AreEqual(0, t.Actuator.Scenes.Count, "a scene Home Assistant does not have is not called");
+		Assert.IsTrue(t.Actuator.Last is { On: false }, "the leaving sweep switches the lit room off");
 	}
 }

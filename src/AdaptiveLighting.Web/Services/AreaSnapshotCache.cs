@@ -131,7 +131,7 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 			return;
 
 		// A report the replaced engine sent before the rebuild can land after the drop below.
-		if (_engine?.RoomRunOf(snapshot.RoomKey).Run is RoomRun.Failed)
+		if (IsGone(snapshot.RoomKey))
 			return;
 
 		if (snapshot.TestingPeriodId is { Length: > 0 } tested && PeriodName(tested) is { } name)
@@ -160,6 +160,16 @@ public sealed class AreaSnapshotCache : IHostedService, IAsyncDisposable
 			if (engine.RoomRunOf(key).Run is not RoomRun.Running)
 				_snapshots.TryRemove(key, out _);
 	}
+
+	// Failed, or removed from the document. A switched-off room is still filed for the activity log.
+	private bool IsGone(string roomKey) =>
+		_engine?.RoomRunOf(roomKey).Run switch
+		{
+			RoomRun.Failed => true,
+			RoomRun.NotRunning => _documents?.Read() is { } document
+				&& !document.Areas.Any(area => string.Equals(area.Key, roomKey, StringComparison.OrdinalIgnoreCase)),
+			_ => false
+		};
 
 	private string? PeriodName(string periodId) => _documents?.Read()?.Periods.ByKey(periodId)?.Name;
 }

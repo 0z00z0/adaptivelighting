@@ -948,6 +948,41 @@ public sealed class AreaEntityResolver
 		return bulbs.Count > 0 ? bulbs : seen;
 	}
 
+	/// <summary>The leaves of <paramref name="entityId"/> reached without passing through a left-out entity.</summary>
+	/// <returns>The leaves, empty when <paramref name="entityId"/> is itself left out.</returns>
+	public static IReadOnlySet<string> KeptLeavesOf(IHaContext ha, string entityId, Func<string, bool> isLeftOut)
+	{
+		ArgumentNullException.ThrowIfNull(ha);
+		ArgumentNullException.ThrowIfNull(isLeftOut);
+
+		HashSet<string> bulbs = new(StringComparer.Ordinal);
+		HashSet<string> seen = new(StringComparer.Ordinal) { entityId };
+		Stack<string> pending = new();
+		pending.Push(entityId);
+
+		while (pending.Count > 0)
+		{
+			string current = pending.Pop();
+
+			if (isLeftOut(current))
+				continue;
+
+			IReadOnlyList<string> members = ha.AttrStringList(current, GroupMembersAttribute);
+
+			if (members.Count == 0)
+			{
+				bulbs.Add(current);
+				continue;
+			}
+
+			foreach (string member in members)
+				if (seen.Add(member))
+					pending.Push(member);
+		}
+
+		return bulbs;
+	}
+
 	// The entity_id attribute and nothing else. A name is no evidence: light.kontorlys_alle is a real group of two
 	// ceiling lights while light.kontor_taklys_alle carries no membership at all despite reading like one.
 	private bool IsGroup(string entityId) => _ha.AttrStringList(entityId, GroupMembersAttribute).Count > 0;
@@ -1130,6 +1165,11 @@ public sealed class AreaEntityResolver
 			"Area '{Area}': {Held} is unavailable and lists no members, so it may hold one of the {Members} the room "
 			+ "leaves out. It is not used until the room is next built.",
 			areaId, string.Join(", ", unreadable), rules.Members);
+
+		// A light group naming a split group takes its parts, and a held-back part is no lamp of the room.
+		if (split is not null)
+			foreach (List<string> parts in split.Values)
+				parts.RemoveAll(part => unreadable.Contains(part, StringComparer.Ordinal));
 
 		return [.. kept.Except(unreadable, StringComparer.Ordinal)];
 	}

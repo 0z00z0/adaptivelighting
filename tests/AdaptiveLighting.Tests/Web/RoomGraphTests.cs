@@ -71,13 +71,71 @@ public sealed class RoomGraphTests
 		CollectionAssert.AreEqual(new[] { Now - RecordedLevels.Span, Now }, recorder.Since.ToArray());
 	}
 
+	[TestMethod]
+	public async Task A_Cancelled_Read_Is_Asked_Again_By_The_Next_Caller()
+	{
+		FakeRecorder recorder = new(History(Row("on", Now.AddHours(-2), 255))) { CancelFirst = true };
+		RecordedLevels levels = new(recorder, NullLogger.Instance, () => Now);
+
+		try
+		{
+			await levels.ReadAsync([Lamp], CancellationToken.None);
+		}
+		catch (OperationCanceledException)
+		{
+		}
+
+		IReadOnlyDictionary<string, IReadOnlyList<LampSample>> read = await levels.ReadAsync([Lamp], CancellationToken.None);
+
+		Assert.AreEqual(2, recorder.Since.Count);
+		Assert.IsTrue(read.ContainsKey(Lamp));
+	}
+
+	[TestMethod]
+	public async Task The_Read_Does_Not_Run_On_The_Asking_Page_Token()
+	{
+		FakeRecorder recorder = new(History(Row("on", Now.AddHours(-2), 255)));
+		RecordedLevels levels = new(recorder, NullLogger.Instance, () => Now);
+		using CancellationTokenSource page = new();
+
+		await levels.ReadAsync([Lamp], page.Token);
+		page.Cancel();
+
+		Assert.IsFalse(recorder.Tokens.Single().IsCancellationRequested);
+	}
+
+	[TestMethod]
+	public async Task A_Lamp_Left_Out_Of_One_Read_Is_Read_For_The_Whole_Day_When_It_Returns()
+	{
+		const string other = "light.other";
+		DateTimeOffset clock = Now;
+		FakeRecorder recorder = new(History(Row("on", Now.AddHours(-2), 255)));
+		RecordedLevels levels = new(recorder, NullLogger.Instance, () => clock);
+
+		await levels.ReadAsync([Lamp, other], CancellationToken.None);
+		clock = Now.AddMinutes(5);
+		await levels.ReadAsync([Lamp], CancellationToken.None);
+		clock = Now.AddMinutes(10);
+		await levels.ReadAsync([Lamp, other], CancellationToken.None);
+
+		Assert.AreEqual(clock - RecordedLevels.Span, recorder.Since[^1]);
+	}
+
 	private sealed class FakeRecorder(JsonElement answer) : IRecorderHistory
 	{
 		public List<DateTimeOffset> Since { get; } = [];
 
+		public List<CancellationToken> Tokens { get; } = [];
+
+		public bool CancelFirst { get; set; }
+
 		public Task<JsonElement?> ReadAsync(IReadOnlyCollection<string> entityIds, DateTimeOffset since, CancellationToken cancel)
 		{
 			Since.Add(since);
+			Tokens.Add(cancel);
+
+			if (CancelFirst && Since.Count == 1)
+				throw new OperationCanceledException();
 
 			return Task.FromResult<JsonElement?>(answer);
 		}

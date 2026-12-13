@@ -493,7 +493,7 @@
 		<span class="badge">@Model.LocationDescription</span>
 		@if (Model.HasBackup)
 		{
-			<span class="hint info-host"><InfoPopover Label="Previous version">Kept at <code>@Model.BackupPath</code>.</InfoPopover></span>
+			<InfoPopover Label="Previous version">Kept at <code>@Model.BackupPath</code>.</InfoPopover>
 		}
 	</div>
 	<div class="status-row">
@@ -506,11 +506,9 @@
 		else
 		{
 			<span class="badge bad">not connected</span>
-			<span class="info-host">
-				<InfoPopover Label="Not connected" Severity="InfoSeverity.Bad">
-					Ids can still be typed by hand; they are not checked against Home Assistant on a save now.
-				</InfoPopover>
-			</span>
+			<InfoPopover Label="Not connected" Severity="InfoSeverity.Bad">
+				Ids can still be typed by hand; they are not checked against Home Assistant on a save now.
+			</InfoPopover>
 		}
 	</div>
 </GroupFold>

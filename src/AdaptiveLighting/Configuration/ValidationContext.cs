@@ -34,4 +34,8 @@ public sealed record ValidationContext
 
 	/// <summary>The bulbs beneath a light entity, following Home Assistant light groups to the bottom.</summary>
 	public Func<string, IReadOnlySet<string>>? LeavesOf { get; init; }
+
+	/// <summary>The bulbs beneath a light entity that a discovered room keeps, given the room's ExcludeEntities.</summary>
+	// The walk ends at an id in the set or one carrying the exclude label, at any depth, as discovery splits it.
+	public Func<string, IReadOnlySet<string>, IReadOnlySet<string>>? KeptLeavesOf { get; init; }
 }

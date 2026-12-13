@@ -596,6 +596,11 @@ public sealed class LightingEngineHost : IDisposable
 
 		HouseFacts facts = HouseFacts.Read(_ha, _registry, config);
 		IHaContext? ha = _ha;
+		IHaRegistry? registry = _registry;
+		string excludeLabel = config.Global.ExcludeLabel;
+
+		bool IsLeftOut(string entityId, IReadOnlySet<string> leftOut) =>
+			leftOut.Contains(entityId) || (registry is not null && registry.HasLabel(entityId, excludeLabel));
 
 		return ConfigValidator.Validate(config, new ValidationContext
 		{
@@ -607,7 +612,10 @@ public sealed class LightingEngineHost : IDisposable
 			KnownLabelIds = facts.LabelIds,
 			DefaultKillSwitchEntity = _defaultKillSwitchEntity,
 			RetiredKeys = _retiredKeys,
-			LeavesOf = ha is null ? null : entityId => AreaEntityResolver.LeavesOf(ha, entityId)
+			LeavesOf = ha is null ? null : entityId => AreaEntityResolver.LeavesOf(ha, entityId),
+			KeptLeavesOf = ha is null
+				? null
+				: (entityId, leftOut) => AreaEntityResolver.KeptLeavesOf(ha, entityId, id => IsLeftOut(id, leftOut))
 		});
 	}
 

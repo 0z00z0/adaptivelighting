@@ -3,7 +3,11 @@ namespace Adaptive.Settings;
 /// <summary>The light groups inside rooms: ids, and that every lamp answers to one group's sensors.</summary>
 internal static class LightGroupRules
 {
-	internal static void Validate(AdaptiveLightingConfig config, Func<string, IReadOnlySet<string>>? leavesOf, ValidationResult result)
+	internal static void Validate(
+		AdaptiveLightingConfig config,
+		Func<string, IReadOnlySet<string>>? leavesOf,
+		Func<string, IReadOnlySet<string>, IReadOnlySet<string>>? keptLeavesOf,
+		ValidationResult result)
 	{
 		IEnumerable<IGrouping<string, string>> sharedIds = ReadableId.GroupIds(config.Areas)
 			.Select(id => id?.Trim() ?? "")
@@ -18,7 +22,21 @@ internal static class LightGroupRules
 			"light group", ReadableId.GroupPrefix, config.Global.IdCounters.Groups, ReadableId.GroupIds(config.Areas), result);
 
 		foreach (AreaConfig area in config.Areas)
-			ValidateRoom(area, leavesOf, result);
+			ValidateRoom(area, BulbsOf(area, leavesOf, keptLeavesOf), result);
+	}
+
+	// A discovered room splits left-out bulbs out of its groups; an explicit Lights list keeps raw membership.
+	private static Func<string, IReadOnlySet<string>>? BulbsOf(
+		AreaConfig area,
+		Func<string, IReadOnlySet<string>>? leavesOf,
+		Func<string, IReadOnlySet<string>, IReadOnlySet<string>>? keptLeavesOf)
+	{
+		if (area.Lights is { Count: > 0 } || keptLeavesOf is null)
+			return leavesOf;
+
+		HashSet<string> leftOut = new(
+			(area.ExcludeEntities ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()), StringComparer.Ordinal);
+		return light => keptLeavesOf(light, leftOut);
 	}
 
 	private static void ValidateRoom(AreaConfig area, Func<string, IReadOnlySet<string>>? leavesOf, ValidationResult result)

@@ -615,7 +615,8 @@ public sealed class LightingEngineHostTests
 
 	/// <summary>Re-pointing a room at an area another room already uses.</summary>
 	// Room.razor navigates to the new area only on SaveResult.Written; downgrading this refusal to a warning makes
-	// that guard dead code.	[TestMethod]
+	// that guard dead code.
+	[TestMethod]
 	public void Save_WhenTwoRoomsWouldShareAnAreaId_IsRefusedAndNothingIsWritten()
 	{
 		AdaptiveLightingConfig config = Valid();

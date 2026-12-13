@@ -1209,11 +1209,53 @@ public sealed class ConfigValidatorTests
 	{
 		AdaptiveLightingConfig config = WithHouseMode();
 
-		// HA offers Natt (unclassified) and no longer offers Sover (configured but gone).
-		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { LiveSelectOptions = ["Normal", "Borte", "Natt"] });
+		// Sover has a stored row that HA does not offer.
+		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { LiveSelectOptions = ["Normal", "Borte"] });
 
 		Assert.IsTrue(result.IsValid, "live-option mismatches are warnings, never errors");
-		Assert.IsTrue(result.Warnings.Count >= 2, "one for the orphaned Sover, one for the unclassified Natt");
+		Assert.IsTrue(result.Warnings.Any(w => w.Contains("Sover", StringComparison.Ordinal)), "the orphaned Sover row warns");
+	}
+
+	[TestMethod]
+	public void A_Left_Out_Bulb_In_Two_Light_Groups_Is_Claimed_Only_When_The_Lights_Are_Listed()
+	{
+		FakeHaContext ha = new();
+		ha.SetState("light.g1", "off", new() { ["entity_id"] = new[] { "light.a", "light.x" } });
+		ha.SetState("light.g2", "off", new() { ["entity_id"] = new[] { "light.b", "light.x" } });
+
+		AdaptiveLightingConfig config = Minimal();
+		AreaConfig room = config.Areas[0];
+		room.ExcludeEntities = ["light.x"];
+		room.Groups =
+		[
+			new LightGroupConfig { Id = "group_001", Name = "A", Lights = ["light.g1"], MotionSensors = ["binary_sensor.a"] },
+			new LightGroupConfig { Id = "group_002", Name = "B", Lights = ["light.g2"], MotionSensors = ["binary_sensor.b"] }
+		];
+		ReadableId.RaiseCounters(config.Global.IdCounters, config.Periods, config.Areas);
+
+		ValidationContext context = new()
+		{
+			LeavesOf = id => AreaEntityResolver.LeavesOf(ha, id),
+			KeptLeavesOf = (id, leftOut) => AreaEntityResolver.KeptLeavesOf(ha, id, leftOut.Contains)
+		};
+
+		ValidationResult discovered = ConfigValidator.Validate(config, context);
+		Assert.IsTrue(discovered.IsValid, "discovery splits light.x out of both groups: " + string.Join("; ", discovered.Errors));
+
+		// An explicit list bypasses ExcludeEntities, so light.x really is in both groups.
+		room.Lights = ["light.g1", "light.g2"];
+		Assert.IsTrue(ConfigValidator.Validate(config, context).Errors.Any(error => error.Contains("'light.x'", StringComparison.Ordinal)));
+	}
+
+	[TestMethod]
+	public void An_Offered_Option_With_No_Stored_Row_Gives_No_Warning()
+	{
+		// The save drops plain Normal rows, so an offered option with no row is a correctly set-up Normal.
+		AdaptiveLightingConfig config = WithHouseMode();
+
+		ValidationResult result = ConfigValidator.Validate(config, new ValidationContext { LiveSelectOptions = ["Normal", "Borte", "Sover", "Fest"] });
+
+		Assert.IsFalse(result.Warnings.Any(w => w.Contains("Fest", StringComparison.Ordinal)), string.Join("; ", result.Warnings));
 	}
 
 	[TestMethod]

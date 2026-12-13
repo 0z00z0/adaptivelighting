@@ -56,7 +56,7 @@ public sealed class SteadyHomeAssistantRunnerTests
 
 	// Measures NetDaemon's own runtime: it reads the house and constructs the apps once per OnConnect.
 	[TestMethod]
-	public async Task A_Restart_Starts_The_Lighting_App_Once_More_Tries_Every_Interval_And_Logs_Once()
+	public async Task A_Restart_Starts_The_Lighting_App_Once_More_And_Tries_Every_Interval()
 	{
 		ScriptedClient client = new();
 		CountingCache cache = new();
@@ -108,10 +108,55 @@ public sealed class SteadyHomeAssistantRunnerTests
 		// Doubling reaches 8x by the fourth gap; 5x leaves room for a loaded machine.
 		Assert.IsTrue(gaps.All(gap => gap >= Interval * 0.9 && gap < Interval * 5),
 			$"every attempt one interval after the last, never growing: {string.Join(", ", gaps.Select(gap => gap.TotalMilliseconds))} ms");
-		Assert.AreEqual(1, outage.Count(line => line.Contains("disconnected", StringComparison.OrdinalIgnoreCase)),
-			"one line for the outage:" + Environment.NewLine + string.Join(Environment.NewLine, outage));
+		Assert.AreEqual(5, outage.Count(line => line.Contains("disconnected", StringComparison.OrdinalIgnoreCase)),
+			"NetDaemon's one line for the close and for each failed attempt:" + Environment.NewLine + string.Join(Environment.NewLine, outage));
 		Assert.AreEqual(0, outage.Count(line => line.Contains("retrying", StringComparison.OrdinalIgnoreCase)),
-			"no line per attempt:" + Environment.NewLine + string.Join(Environment.NewLine, outage));
+			"no retry line of NetDaemon's own runner:" + Environment.NewLine + string.Join(Environment.NewLine, outage));
+
+		await stop.CancelAsync();
+		await runtime.StopAsync(CancellationToken.None);
+	}
+
+	// NetDaemon's runtime disposes only an app context already assigned, and skips loading apps on a connect while
+	// one is held. Apps loaded after the close are taken down by the next failed attempt.
+	[TestMethod]
+	public async Task An_App_Built_While_The_Connection_Closed_Is_Built_Again_On_The_Next_Connection()
+	{
+		ScriptedClient client = new();
+		Connections connections = new();
+		TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		CountingCache cache = new() { Hold = hold };
+		WebApplicationBuilder builder = Builder();
+		builder.Services.RemoveAll<IHomeAssistantClient>();
+		builder.Services.AddSingleton<IHomeAssistantClient>(client);
+		builder.Services.RemoveAll<ICacheManager>();
+		builder.Services.AddSingleton<ICacheManager>(cache);
+		builder.Services.RemoveAll<IHomeAssistantRunner>();
+		builder.Services.AddSingleton<IHomeAssistantRunner>(services => new SteadyHomeAssistantRunner(
+			client, services.GetRequiredService<LightingEngineHost>(), NullLogger<SteadyHomeAssistantRunner>.Instance,
+			Interval, TimeSpan.FromSeconds(5)));
+		builder.Services.AddSingleton(connections);
+		builder.Services.AddNetDaemonApp<CountingApp>();
+
+		await using ServiceProvider provider = builder.Services.BuildServiceProvider();
+		using CancellationTokenSource stop = new();
+		IHostedService runtime = provider.GetServices<IHostedService>().Single(service => service.GetType().Name == "RuntimeService");
+
+		FakeConnection first = new();
+		client.Enqueue(_ => Task.FromResult<IHomeAssistantConnection>(first));
+		client.Enqueue(_ => throw new InvalidOperationException("connection refused"));
+		client.Enqueue(_ => throw new InvalidOperationException("connection refused"));
+		client.Enqueue(_ => Task.FromResult<IHomeAssistantConnection>(new FakeConnection()));
+
+		await runtime.StartAsync(stop.Token);
+		await Until(() => cache.Reads == 1);
+
+		first.Close();
+		await Task.Delay(Interval / 2);
+		hold.SetResult();
+
+		await Until(() => connections.Started == 2, "the second connection never built the app again");
+		Assert.AreEqual(1, connections.Stopped, "the app built on the closed connection is taken down");
 
 		await stop.CancelAsync();
 		await runtime.StopAsync(CancellationToken.None);
@@ -152,14 +197,14 @@ public sealed class SteadyHomeAssistantRunnerTests
 		return builder;
 	}
 
-	private static async Task Until(Func<bool> condition)
+	private static async Task Until(Func<bool> condition, string failure = "waited too long")
 	{
 		Stopwatch waited = Stopwatch.StartNew();
 
 		while (!condition())
 		{
 			if (waited.Elapsed > Patience)
-				Assert.Fail("waited too long");
+				Assert.Fail(failure);
 
 			await Task.Delay(10);
 		}
@@ -193,10 +238,13 @@ public sealed class SteadyHomeAssistantRunnerTests
 	{
 		public int Reads;
 
+		// Holds the first read open, so the apps load after whatever happens meanwhile.
+		public TaskCompletionSource? Hold { get; init; }
+
 		public Task InitializeAsync(CancellationToken cancellationToken)
 		{
 			Interlocked.Increment(ref Reads);
-			return Task.CompletedTask;
+			return Hold?.Task ?? Task.CompletedTask;
 		}
 	}
 
