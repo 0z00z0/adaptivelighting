@@ -5,7 +5,7 @@ namespace AdaptiveLighting.Web.Presentation;
 /// <summary>The house mode in force, what set it, since when, and whether nothing will move it off.</summary>
 public sealed record HouseModeStatus(string Mode, string SetBy, string? Since, bool Stuck)
 {
-	/// <summary>The line for this house, or <c>null</c> when no mode is readable. Times read in <c>zone</c>, the local zone by default.</summary>
+	/// <summary>The line for this house with times read in <c>zone</c> (local by default), or <c>null</c> when no mode is readable.</summary>
 	public static HouseModeStatus? Of(
 		HouseModeConfig? houseMode,
 		IReadOnlyList<TimePeriodConfig> periods,

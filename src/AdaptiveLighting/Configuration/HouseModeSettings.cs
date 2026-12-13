@@ -19,8 +19,8 @@ public enum MovementReset
 	SpecificSensors
 }
 
-/// <summary>Which settings each kind of house mode uses. The editor shows only these and the engine reads only these.</summary>
-// A value a kind does not use stays stored, so switching back restores it, and never runs.
+/// <summary>Which settings each kind of house mode uses, the only ones the editor shows and the engine reads.</summary>
+// A value a kind does not use stays stored, so switching back restores it, and never runs. The editor clears them on Normal.
 public static class HouseModeSettings
 {
 	public static bool Uses(ModeKind kind, ModeSetting setting) => kind switch

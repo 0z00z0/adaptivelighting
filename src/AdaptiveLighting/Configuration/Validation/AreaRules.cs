@@ -44,7 +44,7 @@ internal static class AreaRules
 			AreaSettings effective = area.Effective(config.Defaults);
 			ValidateSettings(area.DisplayName, effective, result);
 
-			// A room switched off may be off because what it names is gone, so it is never called skipped or warned about.
+			// A room switched off may be off because what it names is gone, so none of its entity references is checked.
 			if (effective.Enabled)
 				ValidateReferences(area, knownEntityIds, knownAreaIds, result);
 			ValidateLevelRows(config.Periods, $"[{area.DisplayName}]", area.Levels, result);
@@ -214,7 +214,7 @@ internal static class AreaRules
 	private static IEnumerable<(string Field, string EntityId)> EnumerateAreaEntities(AreaConfig area)
 	{
 		foreach (string light in area.Lights ?? [])
-			yield return ("Lights", light);
+			yield return ("Lamps", light);
 
 		foreach (string sensor in area.MotionSensors ?? [])
 			yield return ("Motion sensors", sensor);
@@ -223,7 +223,10 @@ internal static class AreaRules
 			yield return ("Light dimly when these see movement", leadIn);
 
 		if (area.LuxSensor is { Length: > 0 } lux)
-			yield return ("Light-level sensor", lux);
+			yield return ("Light-level sensors", lux);
+
+		if (area.DaylightSensor is { Length: > 0 } daylight)
+			yield return ("Daylight sensor", daylight);
 
 		foreach (LightLevelOverride light in area.LightLevels ?? [])
 			if (light.EntityId is { Length: > 0 } stated && stated.Trim() is { Length: > 0 } trimmed)

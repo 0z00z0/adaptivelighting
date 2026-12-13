@@ -93,6 +93,21 @@ public sealed class ReconnectTests
 		Assert.IsTrue(model.HomeAssistantIsAnswering, "and the banner goes once the pickers are read again");
 	}
 
+	[TestMethod]
+	public void The_House_Page_Reads_The_Pickers_Again_When_Home_Assistant_Connects()
+	{
+		HousePageModel model = House();
+		model.Start(null);
+		Assert.IsFalse(model.HomeAssistantIsAnswering);
+
+		_ha.SetState("switch.test_switch", "off");
+		_host!.Attach(_ha, new FakeHaRegistry(), new TestScheduler());
+
+		Assert.IsTrue(model.HomeAssistantIsAnswering, "the connection alone clears the banner, with no page wiring");
+		Assert.IsTrue(model.Switches.Any(option => option.EntityId == "switch.test_switch"), "and the pickers are read again");
+		model.Dispose();
+	}
+
 	private HaCatalog Catalog() => new(_ha, new FakeHaRegistry(), NullLoggerFactory.Instance);
 
 	private HousePageModel House()
