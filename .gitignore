@@ -37,8 +37,10 @@ node_modules/
 website/dist/
 website/.astro/
 
-# Agent worktrees are scratch, never content
-.claude/worktrees/
+# Agent instructions and worktrees stay on the machine
+.claude/
+CLAUDE.md
+CLAUDE.local.md
 
 # Session working files: briefs, one-off measurement scripts. Never part of the package.
 scratchpad/
