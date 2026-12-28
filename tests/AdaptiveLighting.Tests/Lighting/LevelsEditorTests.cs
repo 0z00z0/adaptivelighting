@@ -75,10 +75,10 @@ public sealed class LevelsEditorTests
 		AdaptiveLightingConfig config = AdaptiveLightingConfig.CreateDefault();
 
 		string html = await RenderAsync(config, new AreaConfig { AreaId = "stue", Name = "Stue" },
-			extra: new() { ["TestRefusal"] = "The master switch is on, so nothing may command a light." });
+			extra: new() { ["TestRefusal"] = "Adaptive lighting is switched off, so nothing may command a light." });
 
 		StringAssert.Contains(html, "lvl-test-off");
-		StringAssert.Contains(html, "The master switch is on");
+		StringAssert.Contains(html, "Adaptive lighting is switched off");
 		Assert.AreEqual(4, Count(html, "disabled"), "one per row, and no way to press past the reason");
 	}
 

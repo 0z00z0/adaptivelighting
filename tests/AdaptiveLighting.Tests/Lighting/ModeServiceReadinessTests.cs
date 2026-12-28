@@ -13,7 +13,7 @@ using NetDaemon.HassModel.Entities;
 
 namespace AdaptiveLighting.Tests.Lighting;
 
-/// <summary>Ordering: <see cref="ModeService.GetHouseMode"/> discovers a disconnection and <see cref="ModeService.GetToggles"/> runs next on the same render without clobbering it.</summary>
+/// <summary>What <see cref="ModeService.GetHouseMode"/> finds out about the connection stands for the rest of the render.</summary>
 [TestClass]
 public sealed class ModeServiceReadinessTests
 {
@@ -62,12 +62,11 @@ public sealed class ModeServiceReadinessTests
 			NullLoggerFactory.Instance);
 		ModeService service = new ModeService(ha, new FakeAppConfig(config), catalog, host, NullLogger<ModeService>.Instance);
 
-		// The page renders both, in this order.
+		// The page reads both, in this order.
 		_ = service.GetHouseMode();
-		IReadOnlyList<ModeToggle> toggles = service.GetToggles();
+		_ = service.GetPeople();
 
-		Assert.AreEqual(0, toggles.Count, "no legacy toggle entities are configured");
 		Assert.IsFalse(service.IsHomeAssistantReady,
-			"GetToggles must not reset the false that GetHouseMode set when HA is down");
+			"GetPeople must not reset the false that GetHouseMode set when HA is down");
 	}
 }

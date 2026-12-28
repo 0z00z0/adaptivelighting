@@ -13,7 +13,7 @@ internal enum HouseGate
 	/// <summary>The controller has been replaced by one built on settings just saved.</summary>
 	Rebuilt,
 
-	/// <summary>The master switch is on.</summary>
+	/// <summary>The master switch is off.</summary>
 	KillSwitch,
 
 	/// <summary>Automatic lighting is switched off for this room.</summary>

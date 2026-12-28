@@ -243,31 +243,27 @@
 
 <GroupFold Title="Master switch"
 		   Description="pauses everything">
-	@* The live control, not just its configuration: moved down from the dashboard's header so the switch that
-	   pauses the whole house sits beside the setting that names it, rather than being the first thing on screen. *@
+	@* Written at once, apart from the save bar. *@
 	<div class="field">
 		<div class="field-head">
-			<span class="field-label">Adaptive lighting</span>
+			<span class="field-label">Adaptive lighting
+				<InfoPopover Label="Adaptive lighting">
+					On, lights adjust automatically. Off, nothing changes a light until it is on again; nothing is
+					turned off. Saved at once.
+				</InfoPopover>
+			</span>
 		</div>
 		<div class="field-control">
-			@if (Model.MasterSwitch is { IsAvailable: true } master)
-			{
-				<button type="button"
-						class="switch @(master.AdaptiveLightingOn ? "on" : null)"
-						role="switch"
-						aria-checked="@(master.AdaptiveLightingOn ? "true" : "false")"
-						aria-label="Adaptive lighting for the whole house"
-						disabled="@(!master.Toggle.CanToggle)"
-						title="@Model.MasterTitle"
-						@onclick="Model.ToggleMaster">
-					<span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
-					<span class="switch-word">@(master.AdaptiveLightingOn ? "on" : "off")</span>
-				</button>
-			}
-			else
-			{
-				<span class="badge" title="@Model.MasterTitle">unknown</span>
-			}
+			<button type="button"
+					class="switch @(Model.LightingIsOn ? "on" : null)"
+					role="switch"
+					aria-checked="@(Model.LightingIsOn ? "true" : "false")"
+					aria-label="Adaptive lighting for the whole house"
+					title="@Model.MasterTitle"
+					@onclick="Model.ToggleMaster">
+				<span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+				<span class="switch-word">@(Model.LightingIsOn ? "on" : "off")</span>
+			</button>
 		</div>
 		@if (Model.MasterNote is { Length: > 0 } note)
 		{
@@ -276,66 +272,9 @@
 					@note
 					@if (Model.MasterNoteMore is { Length: > 0 } more)
 					{
-						<InfoPopover Label="Adaptive lighting" Severity="@Model.MasterNoteSeverity">@more</InfoPopover>
+						<InfoPopover Label="Adaptive lighting" Severity="InfoSeverity.Bad">@more</InfoPopover>
 					}
 				</span>
-			</div>
-		}
-	</div>
-
-	<div class="field">
-		<div class="field-head">
-			<span class="field-label"><label for="kill-switch-entity">Which switch</label>
-				<InfoPopover Label="Which switch">
-					Which Home Assistant switch pauses everything. Left unset it uses this app's own switch,
-					which is what the switch above flips. Point it at your own toggle to gate the
-					app on something else &mdash; an alarm state, a holiday helper. On means lights adjust
-					automatically; off pauses everything at once &mdash; nothing is turned off, changes just stop.
-					@if (!Model.UsesBuiltInKillSwitch)
-					{
-						<span class="info-para">
-							The dropdown says which way round it reads. Backwards, the house pauses exactly when it should
-							be working. This switch replaces the app's own.
-						</span>
-					}
-				</InfoPopover>
-			</span>
-		</div>
-		<div class="field-control">
-			<EntityPicker Id="kill-switch-entity"
-						  Value="@Model.KillSwitchEntity"
-						  ValueChanged="@Model.SetKillSwitchEntity"
-						  Options="@Model.Switches"
-						  NoneLabel="(default — this app's own enable switch)"
-						  EmptyNote="@Model.EmptyNote("No switches — type an id")"
-						  Placeholder="input_boolean.adaptive_lighting_enabled" />
-		</div>
-		@if (Model.UsesBuiltInKillSwitch)
-		{
-			@* The built-in switch is an enabled-flag by definition, so the polarity dropdown is
-			   hidden and the concrete id shown instead. *@
-			<div class="field-help">
-				@if (Model.EffectiveKillSwitchEntity is { Length: > 0 } builtIn)
-				{
-					<span>Using <code>@builtIn</code></span>
-				}
-				else
-				{
-					<span>This app's own switch, once connected</span>
-				}
-			</div>
-		}
-		else
-		{
-			@* Bound through strings and never straight to the bool: @bind writes "True"/"False",
-			   neither option matches, and the select renders with nothing chosen. *@
-			<div class="field-control">
-				<select class="cell wide"
-						@bind:get="@Model.KillSwitchPolarityValue"
-						@bind:set="Model.SetKillSwitchPolarity">
-					<option value="true">on lets lights adjust, off pauses everything</option>
-					<option value="false">off lets lights adjust, on pauses everything</option>
-				</select>
 			</div>
 		}
 	</div>

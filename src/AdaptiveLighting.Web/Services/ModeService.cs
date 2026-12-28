@@ -9,15 +9,6 @@ using NetDaemon.HassModel.Entities;
 
 namespace Adaptive.Engine;
 
-public sealed record ModeToggle(
-	string Label,
-	string Description,
-	string EntityId,
-	bool IsOn,
-	bool IsAvailable,
-	bool CanToggle,
-	string Meaning);
-
 /// <summary>What a mode would do to the lights right now, so a card can say what it means before anyone selects it.</summary>
 public sealed record ModePreview(
 	string? ActivePeriodName,
@@ -46,14 +37,6 @@ public sealed record HouseModeView(
 	string? NormalFallbackValue,
 	bool IsAvailable);
 
-/// <summary>The engine's master switch as the dashboard shows it, with whether adaptive lighting is commanding.</summary>
-/// <remarks>A read-only projection; it adds no write path. The one write is <see cref="ModeService.Toggle"/>.</remarks>
-public sealed record MasterSwitchView(
-	ModeToggle Toggle,
-	bool AdaptiveLightingOn,
-	bool IsAvailable,
-	bool IsReady);
-
 /// <summary>One watched person, for the dashboard's who's-home panel.</summary>
 public sealed record PersonView(string EntityId, string Name, bool IsHome, bool IsAvailable);
 
@@ -65,17 +48,13 @@ public sealed record PersonView(string EntityId, string Name, bool IsHome, bool 
 /// </remarks>
 public sealed record RoomView(string? AreaId, string Name, bool IsEnabled, int LightCount, string Key);
 
-/// <summary>Reads and flips the house mode entities named in the configuration document.</summary>
+/// <summary>Reads the house's modes and people, and sets the house mode, for the pages.</summary>
 /// <remarks>
-///     The whole of the UI's write surface. Entity ids come only from <see cref="AdaptiveLightingConfig"/>: a
-///     caller cannot name one, because <see cref="Toggle"/> re-resolves against the config before calling, which
-///     keeps this from becoming a general service-call proxy.
+///     The one Home Assistant write is <see cref="SelectHouseMode"/>, whose entity comes only from
+///     <see cref="AdaptiveLightingConfig"/>, which keeps this from becoming a general service-call proxy.
 /// </remarks>
 public sealed class ModeService
 {
-	/// <summary>Domains this service will call <c>turn_on</c>/<c>turn_off</c> on; a <c>binary_sensor</c> can be read but never written.</summary>
-	private static readonly string[] ToggleableDomains = ["input_boolean", "switch", "light", "fan"];
-
 	// Both match Engine.PresenceMonitor; drift shows different people from the ones whose presence drives Home
 	// and Away.
 	private const string PersonDomain = "person";
@@ -88,7 +67,7 @@ public sealed class ModeService
 	private readonly ILogger<ModeService> _logger;
 	private readonly DocumentCache _documents;
 
-	/// <summary>Whether Home Assistant's state cache answered the last time <see cref="GetToggles"/> asked.</summary>
+	/// <summary>Whether Home Assistant's state cache answered the last time <see cref="GetHouseMode"/> asked.</summary>
 	/// <remarks>
 	///     NetDaemon connects asynchronously and its state cache throws until that finishes, while Kestrel serves
 	///     from the moment the process is up, so this is a condition to render and never an error to throw on.
@@ -122,73 +101,19 @@ public sealed class ModeService
 	/// </remarks>
 	private AdaptiveLightingConfig Config => _documents.Read() ?? _seedConfig;
 
-	/// <summary>The engine's built-in enable switch, the kill switch when the document names none.</summary>
-	// Asked on every read: this service is scoped and the host a singleton, so a scope built before Attach would
-	// otherwise hold null and the master switch would not appear until a page reload.
-	private string? DefaultKillSwitch => _engine.DefaultKillSwitchEntity;
-
-	/// <summary>The modes this host has configured, with their current state; an unconfigured mode is absent, never disabled.</summary>
-	public IReadOnlyList<ModeToggle> GetToggles()
-	{
-		var toggles = new List<ModeToggle>(1);
-		GlobalConfig global = Config.Global;
-
-		// One method owns the reset of IsHomeAssistantReady to true: GetHouseMode when a select is configured, this
-		// one when there is none. Reset from both and a real disconnection is masked; from neither and a stale
-		// false never clears.
-		if (global.HouseMode?.Entity is not { Length: > 0 })
-			IsHomeAssistantReady = true;
-
-		// A blank KillSwitchEntity defaults to the app's own enable switch, with the polarity forced to
-		// enabled-flag while defaulted.
-		string? builtIn = DefaultKillSwitch;
-
-		if (global.EffectiveKillSwitchEntity(builtIn) is { Length: > 0 } killSwitch)
-		{
-			bool defaulted = global.KillSwitchIsDefaulted(builtIn);
-			bool enabledFlag = defaulted || global.KillSwitchActiveWhenOff;
-
-			bool engineEnabled = !ModeMonitor.KillSwitchPauses(global, builtIn, TryGetState(killSwitch));
-
-			toggles.Add(Build(
-				"Adaptive lighting",
-				defaulted
-					? "The master switch. Off pauses the whole app, this page included."
-					: enabledFlag
-						? "The master switch. Off pauses all automatic lighting."
-						: "The master switch, read inverted: on means paused.",
-				killSwitch,
-				engineEnabled ? "Running — lights adjust automatically." : "Paused — no lights will change."));
-		}
-
-		return toggles;
-	}
-
-	/// <summary>The engine's master switch, projected for the dashboard, or <c>null</c> before the built-in default resolves.</summary>
-	/// <remarks>
-	///     <see cref="MasterSwitchView.AdaptiveLightingOn"/> folds the polarity in: an enabled-flag reads on to
-	///     command, a kill switch reads inverted.
-	/// </remarks>
-	public MasterSwitchView? GetMasterSwitch()
-	{
-		ModeToggle? toggle = GetToggles().FirstOrDefault();
-		if (toggle is null)
-			return null;
-
-		bool commanding = !ModeMonitor.KillSwitchPauses(Config.Global, DefaultKillSwitch, TryGetState(toggle.EntityId));
-
-		return new MasterSwitchView(toggle, commanding, toggle.IsAvailable, IsHomeAssistantReady);
-	}
+	/// <summary>The master switch as the document holds it.</summary>
+	public bool AdaptiveLightingOn => Config.Global.Enabled;
 
 	/// <summary>The house-mode select's live options and current value, or <c>null</c> when none is configured.</summary>
 	/// <remarks>The options are the live ones unioned with the configured, so a disconnected HA cannot blank a known one.</remarks>
 	public HouseModeView? GetHouseMode()
 	{
+		// Before the return, or a stale false never clears in a house without a select. Nothing else resets it.
+		IsHomeAssistantReady = true;
+
 		HouseModeConfig? houseMode = Config.Global.HouseMode;
 		if (houseMode?.Entity is not { Length: > 0 } entity)
 			return null;
-
-		IsHomeAssistantReady = true;
 
 		EntityState? state = TryGetState(entity);
 		var current = state.AsUsableState();
@@ -507,47 +432,6 @@ public sealed class ModeService
 		}
 	}
 
-	public bool Toggle(ModeToggle toggle)
-	{
-		ArgumentNullException.ThrowIfNull(toggle);
-
-		// The argument came from a browser, so the id is re-resolved against the config and never trusted.
-		if (!IsConfiguredModeEntity(toggle.EntityId))
-		{
-			_logger.LogWarning(
-				"Refused to toggle {EntityId}: it is not one of this host's configured mode entities.",
-				toggle.EntityId);
-			return false;
-		}
-
-		var domain = toggle.EntityId.Domain() ?? "";
-		if (!ToggleableDomains.Contains(domain, StringComparer.Ordinal))
-		{
-			_logger.LogWarning("Refused to toggle {EntityId}: domain {Domain} has nothing to turn on.", toggle.EntityId, domain);
-			return false;
-		}
-
-		try
-		{
-			_ha.CallService(
-				domain,
-				toggle.IsOn ? "turn_off" : "turn_on",
-				ServiceTarget.FromEntity(toggle.EntityId));
-
-			_logger.LogInformation(
-				"Turned {EntityId} {Direction} from the lighting web UI.", toggle.EntityId, toggle.IsOn ? "off" : "on");
-			return true;
-		}
-		catch (InvalidOperationException exception)
-		{
-			_logger.LogWarning(exception, "Could not toggle {EntityId}: no connection to Home Assistant.", toggle.EntityId);
-			return false;
-		}
-	}
-
-	private bool IsConfiguredModeEntity(string entityId) =>
-		string.Equals(entityId, Config.Global.EffectiveKillSwitchEntity(DefaultKillSwitch), StringComparison.Ordinal);
-
 	// IHaContext.GetState throws until NetDaemon's initial connection completes, which is no state, not a fault.
 	private EntityState? TryGetState(string entityId)
 	{
@@ -561,17 +445,4 @@ public sealed class ModeService
 			return null;
 		}
 	}
-
-	private bool IsOn(string? entityId) =>
-		!string.IsNullOrWhiteSpace(entityId) && TryGetState(entityId).StateIs("on");
-
-	private ModeToggle Build(string label, string description, string entityId, string meaning) =>
-		new(
-			label,
-			description,
-			entityId,
-			IsOn(entityId),
-			TryGetState(entityId) is not null,
-			ToggleableDomains.Contains(entityId.Domain() ?? "", StringComparer.Ordinal),
-			meaning);
 }

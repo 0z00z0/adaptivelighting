@@ -1838,9 +1838,18 @@ public sealed class AreaController : IDisposable
 	// be read applies under neither polarity. A vanished helper must pin a room neither dark nor lit.
 	private string? FirstThatApplies(IReadOnlyList<string> entities, bool inverted)
 	{
-		Func<string, bool> applies = inverted ? _ha.IsOff : _ha.IsOn;
+		Func<string, bool> applies = inverted ? ReadsOff : ReadsOn;
 		return entities.FirstOrDefault(applies);
 	}
+
+	// A media player seldom reads on or off: playing is its on, and every state in which it plays nothing its off.
+	private bool ReadsOn(string entityId) =>
+		_ha.IsOn(entityId) || (entityId.HasDomain("media_player") && _ha.StateIs(entityId, "playing"));
+
+	private bool ReadsOff(string entityId) =>
+		_ha.IsOff(entityId)
+		|| (entityId.HasDomain("media_player")
+			&& (_ha.StateIs(entityId, "paused") || _ha.StateIs(entityId, "idle") || _ha.StateIs(entityId, "standby")));
 
 	/// <summary>The entity holding this area's lights on, or <c>null</c> when none is.</summary>
 	// Suppresses the engine's own off-commands only. It never turns anything on, and a hand at the switch is
@@ -1905,7 +1914,7 @@ public sealed class AreaController : IDisposable
 		(_lastMotionAt is { } lastMotion &&
 			_scheduler.Now - lastMotion < TimeSpan.FromSeconds(_area.Settings.VacancyTimeoutSeconds));
 
-	private string? MotionStillOn() => FirstThatApplies(_area.MotionSensors, inverted: false);
+	private string? MotionStillOn() => _area.MotionSensors.FirstOrDefault(_ha.IsOn);
 
 	/// <summary>This instant's targets, keeping the period they resolved from for the snapshot.</summary>
 	// Resolved on the tick as well as on a command, so a level the daylight curve moves is set at the tick and
@@ -2066,7 +2075,7 @@ public sealed class AreaController : IDisposable
 		HouseGates.FirstClosed(GateState(), HouseGate.Rebuilt, HouseGate.Away) switch
 		{
 			HouseGate.Rebuilt => HouseGates.BeingRebuilt,
-			HouseGate.KillSwitch => "The master switch is on, so nothing may command a light.",
+			HouseGate.KillSwitch => "Adaptive lighting is switched off, so nothing may command a light.",
 			HouseGate.Disabled => "Automatic lighting is switched off for this room, so its lights are not the engine's to move.",
 			// A test here has nothing to give the room back: an away room's levels are the sweep's or the away
 			// scene's, and neither is captured, so the return would hand it back by sweeping it dark.
@@ -2082,7 +2091,7 @@ public sealed class AreaController : IDisposable
 		HouseGates.FirstClosed(GateState(), HouseGate.Rebuilt, HouseGate.SceneHold) switch
 		{
 			HouseGate.Rebuilt => HouseGates.BeingRebuilt,
-			HouseGate.KillSwitch => "The master switch is on, so nothing may command a light.",
+			HouseGate.KillSwitch => "Adaptive lighting is switched off, so nothing may command a light.",
 			HouseGate.Disabled => "This room is not enabled, so its lights are not this app's to switch on.",
 			HouseGate.Away => "The house is set to away, so nothing here is switched on.",
 			HouseGate.SceneHold when _house.ActiveScene is { } scene => $"A guest scene ({scene}) is holding this room.",
@@ -2094,7 +2103,7 @@ public sealed class AreaController : IDisposable
 		HouseGates.FirstClosed(GateState(), HouseGate.Rebuilt, HouseGate.SceneHold) switch
 		{
 			HouseGate.Rebuilt => HouseGates.BeingRebuilt,
-			HouseGate.KillSwitch => "The master switch is on, so nothing may command a light.",
+			HouseGate.KillSwitch => "Adaptive lighting is switched off, so nothing may command a light.",
 			HouseGate.Disabled => "This room is not enabled, so its lights are not this app's to switch off.",
 			HouseGate.Away => "The house is set to away, so its lights are left to the away rules.",
 			HouseGate.SceneHold when _house.ActiveScene is { } scene => $"A guest scene ({scene}) is holding this room.",

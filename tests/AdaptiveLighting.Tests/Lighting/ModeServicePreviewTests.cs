@@ -397,131 +397,6 @@ public sealed class ModeServicePreviewTests
 		Assert.IsTrue(state.IsAvailable, "no select to probe means no disconnection was discovered");
 	}
 
-	// ===================== master-switch default =====================
-
-	[TestMethod]
-	public void The_Master_Switch_Toggle_Renders_From_The_Built_In_Default_When_Unset()
-	{
-		// KillSwitchEntity is blank, so the host provides the app's own enable switch as the in-memory default.
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig { Global = new GlobalConfig() };
-		string builtIn = "input_boolean.netdaemon_test_app";
-
-		FakeHaContext ha = new FakeHaContext();
-		ha.SetState(builtIn, "on");
-
-		IReadOnlyList<ModeToggle> toggles = Service(ha, config, builtIn).GetToggles();
-
-		Assert.AreEqual(1, toggles.Count, "the master switch always renders now, via the default");
-		Assert.AreEqual(builtIn, toggles[0].EntityId);
-		Assert.AreEqual("Adaptive lighting", toggles[0].Label, "the master switch is labelled plainly now");
-	}
-
-	[TestMethod]
-	public void The_Master_Switch_Appears_After_Attach_WithoutReconstructingTheService()
-	{
-		// The scoped ModeService can be built before the singleton engine host attaches to Home Assistant, so the
-		// built-in switch is read live on every call, never copied once at construction.
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig { Global = new GlobalConfig() };
-		string builtIn = "input_boolean.netdaemon_test_app";
-
-		FakeHaContext ha = new FakeHaContext();
-		ha.SetState(builtIn, "on");
-
-		HaCatalog catalog = new HaCatalog(ha, new FakeHaRegistry(), NullLoggerFactory.Instance);
-		LightingEngineHost host = new LightingEngineHost(
-			new LightingConfigStore(
-				System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"modeservice-{Guid.NewGuid():N}.yaml"),
-				NullLogger<LightingConfigStore>.Instance),
-			NullLoggerFactory.Instance);
-
-		ModeService service = new ModeService(ha, new FakeAppConfig(config), catalog, host, NullLogger<ModeService>.Instance);
-
-		Assert.AreEqual(0, service.GetToggles().Count, "before Attach the built-in switch is unknown, so nothing renders");
-
-		host.Attach(ha, new FakeHaRegistry(), System.Reactive.Concurrency.CurrentThreadScheduler.Instance, builtIn);
-
-		IReadOnlyList<ModeToggle> toggles = service.GetToggles();
-		Assert.AreEqual(1, toggles.Count, "after Attach the master switch appears on the same service instance");
-		Assert.AreEqual(builtIn, toggles[0].EntityId);
-	}
-
-	// ===================== master-switch view (dashboard) =====================
-
-	[TestMethod]
-	public void The_Master_Switch_View_Reads_On_When_The_Enabled_Flag_Is_On()
-	{
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig { Global = new GlobalConfig() };
-		string builtIn = "input_boolean.netdaemon_test_app";
-
-		FakeHaContext ha = new FakeHaContext();
-		ha.SetState(builtIn, "on");
-
-		MasterSwitchView? view = Service(ha, config, builtIn).GetMasterSwitch();
-
-		Assert.IsNotNull(view, "the master switch resolves from the built-in default once attached");
-		Assert.AreEqual(builtIn, view.Toggle.EntityId);
-		Assert.IsTrue(view.AdaptiveLightingOn, "a defaulted enabled-flag reading on means the engine is commanding");
-		Assert.IsTrue(view.IsAvailable);
-		Assert.IsTrue(view.IsReady);
-	}
-
-	[TestMethod]
-	public void The_Master_Switch_View_Reads_Off_When_The_Enabled_Flag_Is_Off()
-	{
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig { Global = new GlobalConfig() };
-		string builtIn = "input_boolean.netdaemon_test_app";
-
-		FakeHaContext ha = new FakeHaContext();
-		ha.SetState(builtIn, "off");
-
-		MasterSwitchView? view = Service(ha, config, builtIn).GetMasterSwitch();
-
-		Assert.IsNotNull(view);
-		Assert.IsFalse(view.AdaptiveLightingOn, "an enabled-flag reading off means the engine is paused");
-		Assert.IsTrue(view.IsAvailable);
-	}
-
-	[TestMethod]
-	public void The_Master_Switch_View_Folds_In_An_Explicit_Kill_Switchs_Inverted_Polarity()
-	{
-		// Read inverted: on muzzles the engine, so AdaptiveLightingOn is the inverse of IsOn.
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig
-		{
-			Global = new GlobalConfig { KillSwitchEntity = "switch.kill", KillSwitchActiveWhenOff = false }
-		};
-
-		FakeHaContext ha = new FakeHaContext();
-		ha.SetState("switch.kill", "on");
-
-		MasterSwitchView? view = Service(ha, config).GetMasterSwitch();
-
-		Assert.IsNotNull(view);
-		Assert.AreEqual("switch.kill", view.Toggle.EntityId);
-		Assert.IsFalse(view.AdaptiveLightingOn, "an on kill switch means the engine is muzzled");
-	}
-
-	[TestMethod]
-	public void The_Master_Switch_View_Is_Null_Before_The_Default_Resolves()
-	{
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig { Global = new GlobalConfig() };
-
-		MasterSwitchView? view = Service(new FakeHaContext(), config).GetMasterSwitch();
-
-		Assert.IsNull(view, "no switch resolves before Attach, so the dashboard shows nothing rather than a phantom");
-	}
-
-	[TestMethod]
-	public void The_Master_Switch_View_Reports_Unavailable_When_HA_Does_Not_Know_The_Entity()
-	{
-		AdaptiveLightingConfig config = new AdaptiveLightingConfig { Global = new GlobalConfig { KillSwitchEntity = "switch.kill" } };
-
-		// No state set for switch.kill. HA answers, it does not throw, but it has no such entity.
-		MasterSwitchView? view = Service(new FakeHaContext(), config).GetMasterSwitch();
-
-		Assert.IsNotNull(view, "the entity is configured, so the control still renders");
-		Assert.IsFalse(view.IsAvailable, "Home Assistant does not know the entity");
-	}
-
 	// ===================== who's-home (GetPeople) =====================
 
 	[TestMethod]
@@ -585,7 +460,7 @@ public sealed class ModeServicePreviewTests
 		Assert.AreEqual("person.ghost", people[0].Name, "with no friendly name the id stands in");
 	}
 
-	private static ModeService Service(FakeHaContext ha, AdaptiveLightingConfig config, string? defaultKillSwitch = null)
+	private static ModeService Service(FakeHaContext ha, AdaptiveLightingConfig config)
 	{
 		HaCatalog catalog = new HaCatalog(ha, new FakeHaRegistry(), NullLoggerFactory.Instance);
 		LightingEngineHost host = new LightingEngineHost(
@@ -593,9 +468,6 @@ public sealed class ModeServicePreviewTests
 				System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"modeservice-{Guid.NewGuid():N}.yaml"),
 				NullLogger<LightingConfigStore>.Instance),
 			NullLoggerFactory.Instance);
-
-		if (defaultKillSwitch is not null)
-			host.Attach(ha, new FakeHaRegistry(), System.Reactive.Concurrency.CurrentThreadScheduler.Instance, defaultKillSwitch);
 
 		return new ModeService(ha, new FakeAppConfig(config), catalog, host, NullLogger<ModeService>.Instance);
 	}

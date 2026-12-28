@@ -15,8 +15,7 @@ public sealed class LightingConfigDocumentTests
 		Global = new GlobalConfig
 		{
 			Persons = ["person.alex", "device_tracker.phone"],
-			KillSwitchEntity = "input_boolean.adaptive_lighting_enabled",
-			KillSwitchActiveWhenOff = false,
+			Enabled = false,
 			AwayDebounceMinutes = 7,
 			CircadianTickSeconds = 45,
 			SelfEchoWindowSeconds = 9,
@@ -104,8 +103,7 @@ public sealed class LightingConfigDocumentTests
 		GlobalConfig expected = original.Global;
 
 		CollectionAssert.AreEqual(expected.Persons, actual.Persons);
-		Assert.AreEqual(expected.KillSwitchEntity, actual.KillSwitchEntity);
-		Assert.AreEqual(expected.KillSwitchActiveWhenOff, actual.KillSwitchActiveWhenOff);
+		Assert.AreEqual(expected.Enabled, actual.Enabled);
 		Assert.AreEqual(expected.AwayDebounceMinutes, actual.AwayDebounceMinutes);
 		Assert.AreEqual(expected.CircadianTickSeconds, actual.CircadianTickSeconds);
 		Assert.AreEqual(expected.SelfEchoWindowSeconds, actual.SelfEchoWindowSeconds);
@@ -455,7 +453,7 @@ public sealed class LightingConfigDocumentTests
 	[TestMethod]
 	public void Deserialize_WithoutTheRootKey_ExplainsWhatIsThere()
 	{
-		LightingConfigException exception = Assert.ThrowsException<LightingConfigException>(() =>
+		LightingConfigException exception = Assert.ThrowsExactly<LightingConfigException>(() =>
 			LightingConfigDocument.Deserialize("SomeOtherApp:\n  Setting: 1\n"));
 
 		StringAssert.Contains(exception.Message, "SomeOtherApp");
@@ -464,7 +462,7 @@ public sealed class LightingConfigDocumentTests
 	[TestMethod]
 	public void Deserialize_OfNonsense_SaysItIsNotYaml()
 	{
-		Assert.ThrowsException<LightingConfigException>(() =>
+		Assert.ThrowsExactly<LightingConfigException>(() =>
 			LightingConfigDocument.Deserialize("\tthis: is: not: yaml\n  - [unclosed\n"));
 	}
 
@@ -652,23 +650,6 @@ public sealed class LightingConfigDocumentTests
 		Assert.AreEqual("Sover", reloaded.Global.HouseMode.OptionValueFor(setsMode), "and still writes 'Sover' to the select");
 	}
 
-	// The built-in switch is the host's, so validating against it must leave the document as it was: a resolved
-	// fallback written back would read as a switch somebody chose.
-	[TestMethod]
-	public void Serialize_DoesNotWriteTheDefaultedOrEffectiveKillSwitch()
-	{
-		AdaptiveLightingConfig config = Populated();
-		config.Global.KillSwitchEntity = null;
-
-		ConfigValidator.Validate(config, new ValidationContext { DefaultKillSwitchEntity = "input_boolean.netdaemon_builtin" });
-		string yaml = LightingConfigDocument.Serialize(config);
-
-		Assert.IsNull(config.Global.KillSwitchEntity, "validating must not fill the document's own switch in");
-		StringAssert.DoesNotMatch(yaml, new System.Text.RegularExpressions.Regex("DefaultKillSwitchEntity"));
-		StringAssert.DoesNotMatch(yaml, new System.Text.RegularExpressions.Regex("EffectiveKillSwitchEntity"));
-		StringAssert.DoesNotMatch(yaml, new System.Text.RegularExpressions.Regex("netdaemon_builtin"));
-	}
-
 	[TestMethod]
 	public void Deserialize_ReadsTheShippedExampleShape()
 	{
@@ -679,8 +660,7 @@ public sealed class LightingConfigDocumentTests
 			  Global:
 			    Persons:
 			      - person.REPLACE_ME
-			    KillSwitchEntity: input_boolean.REPLACE_ME_adaptive_lighting_enabled
-			    KillSwitchActiveWhenOff: true
+			    Enabled: true
 			  Defaults:
 			    Darkness: Either
 			    LuxThreshold: 40
@@ -1454,6 +1434,5 @@ public sealed class LightingConfigDocumentTests
 
 		Assert.IsFalse(yaml.Contains("RetiredKeys", StringComparison.Ordinal));
 		Assert.IsNull(typeof(AdaptiveLightingConfig).GetProperty("RetiredKeysInDocument"), "the list lives on DocumentReadResult");
-		Assert.IsNull(typeof(GlobalConfig).GetProperty("DefaultKillSwitchEntity"), "the built-in switch lives on the host");
 	}
 }

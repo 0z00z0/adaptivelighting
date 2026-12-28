@@ -12,13 +12,13 @@
       System.Reactive's IScheduler and logs through Microsoft.Extensions.Logging, so no NetDaemon.Extensions.*
       package is needed here; hosts reference the ones they use.
     -->
-    <PackageReference Include="NetDaemon.AppModel" Version="26.36.0" />
-    <PackageReference Include="NetDaemon.HassModel" Version="26.36.0" />
+    <PackageReference Include="NetDaemon.AppModel" Version="26.43.1" />
+    <PackageReference Include="NetDaemon.HassModel" Version="26.43.1" />
     <!--
-      Explicit: LightingConfigDocument compiles against YamlDotNet directly. 18.1.0 is the floor
-      NetDaemon.AppModel 26.36.0 declares; below it, restore fails with NU1605.
+      Explicit: LightingConfigDocument compiles against YamlDotNet directly. 18.1.2 closes CVE-2026-142212.
+      18.1.0 is the floor NetDaemon.AppModel 26.43.1 declares; below it, restore fails with NU1605.
     -->
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>

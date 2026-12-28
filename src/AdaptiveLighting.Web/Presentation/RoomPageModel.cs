@@ -54,7 +54,6 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	private const int LogRows = 6;
 
 	/// <summary>What the pickers call the second block of each list.</summary>
-	public const string OthersLabel = "Everything else in this room";
 
 	// No default for this: only the page knows whether a pick waits behind a save bar or applies itself.
 	/// <summary>What the sentence tokens say about when a pick reaches the file.</summary>
@@ -923,6 +922,9 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>Every binary sensor whose device class counts as motion.</summary>
 	public IReadOnlyList<EntityOption> LeadInOptions { get; private set; } = [];
 
+	/// <summary>Every other binary sensor, for the filter beside that list.</summary>
+	public IReadOnlyList<EntityOption> LeadInOthers { get; private set; } = [];
+
 	/// <summary>Sets the lead-in sensors.</summary>
 	public Task SetLeadInSensors(IReadOnlyList<string> value) =>
 		SetList(value, list => Area!.LeadInSensors = list);
@@ -939,8 +941,12 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>Whether that list holds while its entities are off instead.</summary>
 	public bool KeepLitWhenOnInverted => Area?.KeepLitWhenOnInverted is true;
 
-	/// <summary>Everything that could block or hold a room.</summary>
+	/// <summary>What usually blocks or holds a room: media players, helpers, and sensors for running and power.</summary>
 	public IReadOnlyList<EntityOption> BlockerOptions { get; private set; } = [];
+
+	/// <summary>Everything the engine can read as on or off, for the filter beside that list.</summary>
+	// A numeric power reading is neither on nor off, so a plain sensor is never offered.
+	public IReadOnlyList<EntityOption> BlockerOthers { get; private set; } = [];
 
 	/// <summary>Sets what stops this room lighting itself.</summary>
 	public Task SetIgnoreWhenOn(IReadOnlyList<string> value) => SetList(value, list => Area!.IgnoreWhenOn = list);
@@ -1470,7 +1476,14 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 		_catalog.Invalidate();
 
 		Areas = _catalog.Areas(Document.Global);
-		BlockerOptions = _catalog.EntitiesInDomains("binary_sensor", "input_boolean", "switch", "media_player");
+		BlockerOptions =
+		[
+			.. _catalog.EntitiesInDomains("media_player", "input_boolean")
+				.Concat(_catalog.EntitiesWithDeviceClass("binary_sensor", ["running", "power"]))
+				.OrderBy(option => option.FriendlyName, StringComparer.CurrentCulture)
+		];
+		BlockerOthers = _catalog.EntitiesInDomains("binary_sensor", "input_boolean", "switch", "media_player");
+		LeadInOthers = _catalog.EntitiesInDomains("binary_sensor");
 		SceneOptions = _catalog.EntitiesInDomains("scene");
 		_motionSensors = _catalog.EntitiesWithDeviceClass("binary_sensor", [.. Document.Global.EffectiveMotionDeviceClasses]);
 
@@ -1504,24 +1517,12 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 			? _catalog.OtherEntitiesInArea(room.AreaId, Document.Global, LabelledOnly)
 			: AreaEntities.Empty;
 
-		LightOthers = Beyond(others.Lights, LightChoices);
-		MotionOthers = Beyond(others.MotionSensors, MotionChoices);
-		LuxOthers = Beyond(others.LuxSensors, LuxChoices);
-		DaylightOthers = Beyond(others.LuxSensors, DaylightChoices);
+		LightOthers = others.Lights;
+		MotionOthers = others.MotionSensors;
+		LuxOthers = others.LuxSensors;
+		DaylightOthers = others.LuxSensors;
 
 		ReadLiveState();
-	}
-
-	/// <summary>Everything else, minus whatever the first block already offers.</summary>
-	/// <remarks>A hand-picked entity reaches both lists, since <see cref="Scope"/> carries it into the first and
-	/// it is in the room; listing it twice would let one entity be picked from two places in one dropdown.</remarks>
-	private static IReadOnlyList<EntityOption> Beyond(
-		IReadOnlyList<EntityOption> others,
-		IReadOnlyList<EntityOption> offered)
-	{
-		HashSet<string> already = new(offered.Select(option => option.EntityId), StringComparer.Ordinal);
-
-		return [.. others.Where(option => !already.Contains(option.EntityId))];
 	}
 
 	/// <summary>What one picker offers: this room's entities, unless the lists have been widened.</summary>

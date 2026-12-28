@@ -21,7 +21,7 @@ public sealed class FakeHaContextTests
 		FakeHaContext ha = new();
 		ha.SetState("light.a", "off");
 
-		InvalidOperationException thrown = Assert.ThrowsException<InvalidOperationException>(() =>
+		InvalidOperationException thrown = Assert.ThrowsExactly<InvalidOperationException>(() =>
 		{
 			for (int i = 0; i < FakeHaContext.DefaultStateReadBudget + 1; i++)
 				ha.GetState("light.a");

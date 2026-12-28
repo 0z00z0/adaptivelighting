@@ -76,7 +76,7 @@ public sealed class HaContextExtensionsTests
 	public void TurnOn_On_An_Empty_Set_Throws()
 	{
 		FakeHaContext ha = new FakeHaContext();
-		Assert.ThrowsException<ArgumentNullException>(() => ha.TurnOn());
+		Assert.ThrowsExactly<ArgumentNullException>(() => ha.TurnOn());
 	}
 
 	[TestMethod]
@@ -94,8 +94,8 @@ public sealed class HaContextExtensionsTests
 	public void CallServiceById_Throws_On_A_Malformed_Id()
 	{
 		FakeHaContext ha = new FakeHaContext();
-		Assert.ThrowsException<ArgumentException>(() => ha.CallServiceById("notonly"));
-		Assert.ThrowsException<ArgumentException>(() => ha.CallServiceById("notify."));
+		Assert.ThrowsExactly<ArgumentException>(() => ha.CallServiceById("notonly"));
+		Assert.ThrowsExactly<ArgumentException>(() => ha.CallServiceById("notify."));
 		Assert.AreEqual(0, ha.Calls.Count, "a malformed id sends nothing");
 	}
 

@@ -12,6 +12,12 @@ against each other.
 
 ## [Unreleased]
 
+- **The master switch is one switch, stored in the app.** *Adaptive lighting* under Settings is saved with the other settings the moment it is pressed, starts switched on, and reads and writes no Home Assistant entity. **Home Assistant can no longer pause the lighting through it**: a house that named its own switch loses that link, and a house paused by a switch that is off starts with the lighting on. `KillSwitchEntity` and `KillSwitchActiveWhenOff` are retired; the setting is `Global.Enabled`. (#319)
+- `LightingEngineHost.Attach` no longer takes the app's switch, and `NetDaemonAppSwitch` is removed: delete the fourth argument in the house's app class. `ModeService.GetToggles`, `GetMasterSwitch` and `Toggle` are removed; `AdaptiveLightingOn` answers instead. (#319)
+- **Entity lists are grouped by room and can be searched.** The room being configured comes first, the search reads name, room and id, and an id no list holds can still be typed. Each list opens on what belongs in the field; *Show all* beside the search brings in the rest. *Don't switch on while* and *Don't switch off while* open on media players, input booleans, and running and power binary sensors. Both designs. (#320)
+- **A media player counts as on while it plays**, in *Don't switch on while* and *Don't switch off while*. Paused, idle, standby and off count as not on; until now only a player reading `on` counted. (#320)
+- Every other dropdown opens a list in the app's own colours instead of the browser's black one, where the browser lets a page draw it: Chrome, Edge and Chrome on Android 135 and later. Others keep their own list. (#320)
+- **External packages are updated.** NetDaemon goes from 26.36.0 to 26.43.1, the newest version for .NET 10, and brings System.Reactive 7: the house raises its own NetDaemon packages to 26.43.1. NetDaemon 26.48 and later need .NET 11 and the separate NetDaemon V7 app. YamlDotNet 18.1.2 closes CVE-2026-142212.
 - The Lamplight room page shows the save confirmation once instead of twice.
 
 ## [2026.12.6] - 2026-12-13

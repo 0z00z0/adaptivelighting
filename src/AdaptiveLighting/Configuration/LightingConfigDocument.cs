@@ -114,7 +114,13 @@ public static class LightingConfigDocument
 			+ "period, through that room's own Levels row — the FollowDaylightCurve field there does what this used to.",
 		["NetDaemonUserId"] =
 			"the engine now learns its own Home Assistant user from the connection, so a change made as that "
-			+ "user is still recognised as the engine's own."
+			+ "user is still recognised as the engine's own.",
+		["KillSwitchEntity"] =
+			"the Adaptive lighting switch under Settings is stored in the app now, so no Home Assistant entity pauses "
+			+ "the lighting.",
+		["KillSwitchActiveWhenOff"] =
+			"the Adaptive lighting switch under Settings is stored in the app now, so there is no Home Assistant "
+			+ "switch to read either way round."
 	};
 
 	// One wording for the log and the browser. Two copies would drift, and the browser's is the one nobody reads

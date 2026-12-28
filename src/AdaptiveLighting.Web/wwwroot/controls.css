@@ -66,6 +66,252 @@
 	font-style: italic;
 }
 
+/* ---- choosing an entity ---- */
+
+.pick {
+	position: relative;
+	width: min(24rem, 100%);
+}
+
+.pick-open {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	width: 100%;
+	padding: 0.4rem 0.6rem;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.95rem;
+	font-weight: 400;
+	line-height: 1.4;
+	text-align: left;
+}
+
+.pick-open::after {
+	content: "";
+	flex: 0 0 auto;
+	width: 0.4rem;
+	height: 0.4rem;
+	border-right: 2px solid var(--ink-2);
+	border-bottom: 2px solid var(--ink-2);
+	transform: translateY(-25%) rotate(45deg);
+}
+
+.pick-open-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Above the scrim, so a press outside closes it and does nothing else. */
+.pick-panel {
+	position: absolute;
+	z-index: 70;
+	left: 0;
+	top: calc(100% + 4px);
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	min-width: min(18rem, 80vw);
+	max-height: min(26rem, 70vh);
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	box-shadow: var(--shadow-pop);
+	color: var(--ink);
+	text-align: left;
+}
+
+.pick-tools {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.5rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.pick-search {
+	flex: 1 1 auto;
+	width: 0;
+	min-width: 0;
+	padding: 0.35rem 0.55rem;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.9rem;
+}
+
+.pick-all, .pick-close {
+	flex: 0 0 auto;
+	padding: 0.35rem 0.6rem;
+	font-size: 0.8rem;
+	white-space: nowrap;
+}
+
+.pick-all.cur {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.pick-list {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 4px;
+}
+
+.pick-room {
+	position: sticky;
+	top: -4px;
+	padding: 0.45rem 0.6rem 0.2rem;
+	background: var(--surface);
+	color: var(--ink-2);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.pick-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 0.5rem;
+	width: 100%;
+	padding: 0.35rem 0.6rem;
+	background: none;
+	border: 0;
+	border-radius: var(--r);
+	color: var(--ink);
+	font-size: 0.88rem;
+	font-weight: 400;
+	text-align: left;
+	white-space: normal;
+}
+
+.pick-row:hover:not(:disabled), .pick-row:focus-visible {
+	background: var(--inset);
+	color: var(--ink);
+}
+
+.pick-row.cur {
+	color: var(--accent);
+	font-weight: 700;
+}
+
+.pick-more, .pick-typed {
+	color: var(--accent);
+}
+
+.pick-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.pick-id {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	background: none;
+	padding: 0;
+	color: var(--ink-2);
+	font-size: 0.72rem;
+	font-weight: 400;
+}
+
+.pick-list > .picker-note {
+	display: block;
+	padding: 0.35rem 0.6rem;
+}
+
+/* ---- the open list of a native select ---- */
+
+/* Where the engine draws its own list, it takes the panel's colours and nothing else. */
+option, optgroup {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+/* The browser keeps the keyboard, the focus and the placing; only the look is the app's. */
+@supports (appearance: base-select) {
+	select, ::picker(select) {
+		appearance: base-select;
+	}
+
+	select {
+		align-items: center;
+		cursor: pointer;
+	}
+
+	select::picker-icon {
+		color: var(--ink-2);
+	}
+
+	::picker(select) {
+		max-width: calc(100vw - 1.5rem);
+		max-height: min(26rem, 70vh);
+		margin-block: 4px;
+		padding: 4px;
+		background: var(--surface);
+		border: 1px solid var(--line);
+		border-radius: var(--r);
+		box-shadow: var(--shadow-pop);
+		color: var(--ink);
+	}
+
+	option {
+		padding: 0.35rem 0.6rem;
+		background: none;
+		border-radius: var(--r);
+		font-size: 0.88rem;
+		font-weight: 400;
+		white-space: normal;
+	}
+
+	option::checkmark {
+		display: none;
+	}
+
+	option:hover, option:focus-visible {
+		background: var(--inset);
+		outline: none;
+	}
+
+	option:checked {
+		color: var(--accent);
+		font-weight: 700;
+	}
+
+	optgroup {
+		background: none;
+		color: var(--ink-2);
+		font-size: 0.75rem;
+	}
+}
+
+@media (max-width: 560px) {
+	/* Pinned to the top: a phone's keyboard covers whatever sits at the bottom. */
+	.pick-panel {
+		position: fixed;
+		left: 0.75rem;
+		right: 0.75rem;
+		top: 0.75rem;
+		width: auto;
+		min-width: 0;
+		max-height: 60dvh;
+	}
+
+	.pick-row, option {
+		padding-block: 0.55rem;   /* a row a thumb can hit */
+	}
+
+	/* Below this size a phone zooms the page when the field takes the focus. */
+	.pick-search {
+		font-size: 16px;
+	}
+}
+
 .cell-note {
 	font-size: 0.72rem;
 	color: var(--ink-2);

@@ -68,7 +68,7 @@ public sealed class CommandLogTests
 			new ThrowingActuator(), "room", "Room", () => DateTimeOffset.Now,
 			() => new CommandContext(TransitionReason.Motion, AreaState.AutoActive));
 
-		Assert.ThrowsException<InvalidOperationException>(() => actuator.Apply("light.lamp", new LightCommand(true, 70, 2700)));
+		Assert.ThrowsExactly<InvalidOperationException>(() => actuator.Apply("light.lamp", new LightCommand(true, 70, 2700)));
 
 		string[] lines = File.ReadAllLines(Path.Combine(_directory, "room", "light.lamp.log"));
 
@@ -84,7 +84,7 @@ public sealed class CommandLogTests
 			new ThrowingActuator(), "room", "Room", () => DateTimeOffset.Now,
 			() => new CommandContext(TransitionReason.HouseModeChanged, State: null));
 
-		Assert.ThrowsException<InvalidOperationException>(() => actuator.ActivateScene("scene.evening"));
+		Assert.ThrowsExactly<InvalidOperationException>(() => actuator.ActivateScene("scene.evening"));
 
 		string[] lines = File.ReadAllLines(Path.Combine(_directory, "room", "_scene.log"));
 

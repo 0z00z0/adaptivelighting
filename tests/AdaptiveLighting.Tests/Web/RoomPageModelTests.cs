@@ -288,6 +288,29 @@ public sealed class RoomPageModelTests
 		new() { ["friendly_name"] = name, ["device_class"] = deviceClass };
 
 	/// <summary>Opens the room with discovery doing the finding: two motion sensors and one light-level sensor in its area.</summary>
+	[TestMethod]
+	public void What_Blocks_A_Room_Opens_On_What_Usually_Does_And_Never_Offers_A_Number()
+	{
+		_ha.SetState("media_player.tv", "off");
+		_ha.SetState("input_boolean.meeting", "off");
+		_ha.SetState("switch.lamp_plug", "off");
+		_ha.SetState("binary_sensor.washer", "off", new() { ["device_class"] = "running" });
+		_ha.SetState("binary_sensor.computer", "off", new() { ["device_class"] = "power" });
+		_ha.SetState("binary_sensor.front_door", "off", new() { ["device_class"] = "door" });
+		_ha.SetState("sensor.washer_power", "12", new() { ["device_class"] = "power" });
+
+		RoomPageModel model = OpenRoom(out _);
+
+		CollectionAssert.IsSubsetOf(
+			new[] { "media_player.tv", "input_boolean.meeting", "binary_sensor.washer", "binary_sensor.computer" },
+			model.BlockerOptions.Select(option => option.EntityId).ToArray());
+
+		string[] rest = [.. EntityPickList.Beyond(model.BlockerOthers, model.BlockerOptions).Select(option => option.EntityId)];
+		CollectionAssert.IsSubsetOf(new[] { "switch.lamp_plug", "binary_sensor.front_door" }, rest);
+		CollectionAssert.DoesNotContain(rest, "sensor.washer_power", "a reading is neither on nor off, so it would never block");
+		model.Dispose();
+	}
+
 	private RoomPageModel OpenRoomWithSensors()
 	{
 		LightingEngineHost host = new(

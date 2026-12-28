@@ -3,7 +3,19 @@
    be named here before it exists in Home Assistant. *@
 
 <div class="picker">
-	@if (_manual || !HasOptions)
+	@if (HasOptions)
+	{
+		<EntityChooser Id="@Id"
+					   Text="@Shown"
+					   Hint="@Value"
+					   Value="@Value"
+					   Picked="@Commit"
+					   Options="@Options"
+					   Others="@Others"
+					   CurrentAreaId="@CurrentAreaId"
+					   NoneLabel="@NoneLabel" />
+	}
+	else
 	{
 		<input type="text"
 			   id="@Id"
@@ -11,49 +23,17 @@
 			   placeholder="@Placeholder"
 			   value="@Value"
 			   @onchange="OnTyped" />
-	}
-	else
-	{
-		<select id="@Id" class="picker-select" @bind:get="Value ?? string.Empty" @bind:set="OnPicked">
-			<option value="">@NoneLabel</option>
-			@foreach (EntityOption option in Options)
-			{
-				<option value="@option.EntityId">@option.Label</option>
-			}
-			@if (Others.Count > 0)
-			{
-				<optgroup label="@OthersLabel">
-					@foreach (EntityOption option in Others)
-					{
-						<option value="@option.EntityId">@option.Label</option>
-					}
-				</optgroup>
-			}
-			@if (IsUnlisted)
-			{
-				@* Never drop a configured value Home Assistant does not know: the REPLACE_ME case has to be
-				   visible to be replaced. *@
-				<option value="@Value">@UnlistedLabel</option>
-			}
-		</select>
-	}
-
-	<button type="button" class="picker-mode" @onclick="ToggleMode" disabled="@(!HasOptions)">
-		@(_manual ? "Pick from list" : "Type an id")
-	</button>
-
-	@if (!HasOptions)
-	{
 		<span class="picker-note">@EmptyNote</span>
 	}
-	else if (IsUnknown)
+
+	@if (HasOptions && IsUnknown)
 	{
 		<span class="picker-note bad">Unknown id — typo?</span>
 	}
 </div>
 
 @code {
-	/// <summary>The id of the text box or list, for a label's for attribute.</summary>
+	/// <summary>The id of the text box or button, for a label's for attribute.</summary>
 	[Parameter]
 	public string? Id { get; set; }
 
@@ -63,17 +43,17 @@
 	[Parameter]
 	public EventCallback<string?> ValueChanged { get; set; }
 
-	/// <summary>The entities to offer, already filtered to the domains this field accepts.</summary>
+	/// <summary>The entities that belong in this field.</summary>
 	[Parameter]
 	public IReadOnlyList<EntityOption> Options { get; set; } = [];
 
-	/// <summary>Everything else the field could use, offered under <see cref="OthersLabel"/> below
-	/// <see cref="Options"/>, which is what the room resolves to as it stands.</summary>
+	/// <summary>Everything else the field accepts, offered behind the filter beside the search.</summary>
 	[Parameter]
 	public IReadOnlyList<EntityOption> Others { get; set; } = [];
 
+	/// <summary>The room being configured, listed first, or <c>null</c> on a page about no single room.</summary>
 	[Parameter]
-	public string OthersLabel { get; set; } = "Everything else";
+	public string? CurrentAreaId { get; set; }
 
 	[Parameter]
 	public string NoneLabel { get; set; } = "(none)";
@@ -94,31 +74,20 @@
 	[Parameter]
 	public EntityLookup? Lookup { get; set; }
 
-	private bool _manual;
-
 	private bool HasOptions => Options.Count > 0 || Others.Count > 0;
 
-	private bool IsUnlisted =>
-		Value is { Length: > 0 }
-		&& !Options.Concat(Others).Any(option => string.Equals(option.EntityId, Value, StringComparison.Ordinal));
+	private EntityOption? Listed =>
+		Options.Concat(Others).FirstOrDefault(option => string.Equals(option.EntityId, Value, StringComparison.Ordinal));
 
-	/// <summary>Whether an out-of-list value is unknown to Home Assistant, not merely filtered out of this domain.</summary>
-	private bool IsUnknown => IsUnlisted && !(Lookup?.Knows(Value!) ?? false);
+	/// <summary>Whether the value is unknown to Home Assistant, not merely left out of this list.</summary>
+	private bool IsUnknown => Value is { Length: > 0 } && Listed is null && !(Lookup?.Knows(Value) ?? false);
 
-	private string UnlistedLabel
-	{
-		get
-		{
-			string name = Lookup?.Name(Value!) ?? Value!;
-			return IsUnknown ? $"{name} — not known to Home Assistant" : name;
-		}
-	}
-
-	private Task OnPicked(string picked) => Commit(picked);
+	// Never drop a configured value the list does not hold: a mistyped id has to be visible to be replaced.
+	private string Shown => Value is not { Length: > 0 }
+		? NoneLabel
+		: Listed?.FriendlyName ?? Lookup?.Name(Value) ?? Value;
 
 	private Task OnTyped(ChangeEventArgs args) => Commit(args.Value as string);
-
-	private void ToggleMode() => _manual = !_manual;
 
 	private Task Commit(string? raw)
 	{

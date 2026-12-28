@@ -104,7 +104,7 @@ public sealed class ReconnectTests
 		_host!.Attach(_ha, new FakeHaRegistry(), new TestScheduler());
 
 		Assert.IsTrue(model.HomeAssistantIsAnswering, "the connection alone clears the banner, with no page wiring");
-		Assert.IsTrue(model.Switches.Any(option => option.EntityId == "switch.test_switch"), "and the pickers are read again");
+		Assert.IsTrue(model.ActivationEntities.Any(option => option.EntityId == "switch.test_switch"), "and the pickers are read again");
 		model.Dispose();
 	}
 

@@ -53,9 +53,6 @@ public sealed class LightingOrchestrator : IDisposable
 	// What each room of the engine this one replaces handed on, by room key (AreaConfig.Key). Null on a start from nothing.
 	private readonly IReadOnlyDictionary<string, AreaCarryOver>? _carried;
 
-	// The app's built-in enable switch, the kill switch when the document names none. Known to the host only.
-	private readonly string? _defaultKillSwitchEntity;
-
 	// Null while the document's switch is off. A house-mode scene is written under its own folder, since no room owns it.
 	private readonly CommandLog? _commandLog;
 	private readonly ILogger _logger;
@@ -111,14 +108,12 @@ public sealed class LightingOrchestrator : IDisposable
 		ILastPeriodStore? lastPeriod = null,
 		IAreaSetupMemory? setupMemory = null,
 		bool afterSave = false,
-		string? defaultKillSwitchEntity = null,
 		IReadOnlyDictionary<string, AreaCarryOver>? carried = null,
 		CommandLog? commandLog = null)
 	{
 		_afterSave = afterSave;
 		_carried = carried;
 		_commandLog = commandLog;
-		_defaultKillSwitchEntity = defaultKillSwitchEntity;
 		_lastSeen = lastSeen;
 		_lastPeriod = lastPeriod;
 		_setupMemory = setupMemory;
@@ -525,8 +520,7 @@ public sealed class LightingOrchestrator : IDisposable
 			_periodSelect,
 			_motionSensorsByArea,
 			sunMoved: SunMoved(GlobalConfig.SunEntityId),
-			afterSave: _afterSave,
-			defaultKillSwitchEntity: _defaultKillSwitchEntity);
+			afterSave: _afterSave);
 
 		_subscriptions.Add(_presence.Events.SubscribeSafe((PresenceEvent _) => PublishHouseState(), _logger));
 		_subscriptions.Add(_modes.Changed.SubscribeSafe((Unit _) => PublishHouseState(), _logger));
@@ -571,7 +565,7 @@ public sealed class LightingOrchestrator : IDisposable
 		{
 			if (state.KillSwitchActive)
 				_logger.LogInformation(
-					"The master switch is on, so the {Mode} scene {Scene} is not applied.",
+					"Adaptive lighting is switched off, so the {Mode} scene {Scene} is not applied.",
 					HouseModeName.Of(state.ActiveKind), scene);
 			else
 			{

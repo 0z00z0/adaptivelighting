@@ -475,6 +475,6 @@ public sealed class LastSeenStoreTests
 	[TestMethod]
 	public void A_Blank_Configuration_Path_Is_Refused()
 	{
-		Assert.ThrowsException<ArgumentException>(() => new LastSeenStore("  ", NullLogger<LastSeenStore>.Instance));
+		Assert.ThrowsExactly<ArgumentException>(() => new LastSeenStore("  ", NullLogger<LastSeenStore>.Instance));
 	}
 }

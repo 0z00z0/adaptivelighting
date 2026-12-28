@@ -64,7 +64,7 @@ public sealed class CurvePathTests
 	[TestMethod]
 	public void One_Point_Is_Not_A_Curve()
 	{
-		Assert.ThrowsException<ArgumentOutOfRangeException>(() => CurvePath.Power(1, samples: 1));
+		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => CurvePath.Power(1, samples: 1));
 	}
 
 	[TestMethod]

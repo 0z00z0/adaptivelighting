@@ -1176,12 +1176,9 @@ public sealed class LightingEngineHostTests
 	[TestMethod]
 	public void Save_WhileTheMasterSwitchPausesLighting_StillCountsEveryRoomSwitchedOnAsRunning()
 	{
-		const string Master = "input_boolean.lighting_enabled";
-
 		FakeHaContext ha = new();
 		ha.SetState("light.room_a", "off");
 		ha.SetState("light.room_b", "off");
-		ha.SetState(Master, "off");
 		TestScheduler scheduler = new();
 		scheduler.AdvanceTo(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero).Ticks);
 
@@ -1189,7 +1186,7 @@ public sealed class LightingEngineHostTests
 		host.Attach(ha, new FakeHaRegistry(), scheduler);
 
 		AdaptiveLightingConfig config = Valid();
-		config.Global.KillSwitchEntity = Master;
+		config.Global.Enabled = false;
 		config.Areas =
 		[
 			new AreaConfig { Id = "room_a", Name = "Room A", Lights = ["light.room_a"] },

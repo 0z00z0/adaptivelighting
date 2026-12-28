@@ -7,7 +7,7 @@ namespace Adaptive.Settings;
 /// </remarks>
 public sealed record ValidationContext
 {
-	/// <summary>Nothing known: every referential check is skipped, and no default switch or retired key applies.</summary>
+	/// <summary>Nothing known: every referential check is skipped, and no retired key applies.</summary>
 	public static ValidationContext None { get; } = new();
 
 	public IReadOnlyCollection<string>? KnownEntityIds { get; init; }
@@ -25,9 +25,6 @@ public sealed record ValidationContext
 
 	/// <summary>Every label id the house has, carried or not.</summary>
 	public IReadOnlyCollection<string>? KnownLabelIds { get; init; }
-
-	/// <summary>The app's built-in enable switch, the kill switch when the document names none.</summary>
-	public string? DefaultKillSwitchEntity { get; init; }
 
 	/// <summary>One sentence per retired setting the document on disk still carries, from <see cref="DocumentReadResult.RetiredKeys"/>.</summary>
 	public IReadOnlyList<string> RetiredKeys { get; init; } = [];

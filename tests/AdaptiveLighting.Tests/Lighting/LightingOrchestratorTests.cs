@@ -16,7 +16,6 @@ public sealed class LightingOrchestratorTests
 {
 	private const string Person = "person.a";
 	private const string Select = "input_select.husmodus";
-	private const string Master = "input_boolean.styring";
 
 	private sealed record Fixture(TestScheduler Scheduler, FakeHaContext Ha, FakeLightActuator Actuator, LightingOrchestrator Orchestrator);
 
@@ -29,7 +28,6 @@ public sealed class LightingOrchestratorTests
 		FakeHaContext ha = new FakeHaContext();
 		ha.SetState(Person, "home");
 		ha.SetState(Select, selectState);
-		ha.SetState(Master, paused ? "off" : "on");
 
 		// A scene Home Assistant does not have reads as none.
 		foreach (HouseModeOptionConfig option in houseMode.Options)
@@ -43,7 +41,7 @@ public sealed class LightingOrchestratorTests
 				Persons = [Person],
 				AwayDebounceMinutes = 5,
 				HouseMode = houseMode,
-				KillSwitchEntity = Master
+				Enabled = !paused
 			},
 			// A baseline period so the document is otherwise ordinary; no areas, so the registry is never touched.
 			Periods = [new TimePeriodConfig { Id = "day", Name = "day", Start = "07:00" }]
@@ -149,20 +147,6 @@ public sealed class LightingOrchestratorTests
 			"the app says it is paused, so no scene may change a light");
 	}
 
-	[TestMethod]
-	public void A_Scene_The_Master_Switch_Refused_Is_Not_Replayed_When_It_Lifts()
-	{
-		Fixture t = Build(WithScenes(), selectState: "Normal", paused: true);
-
-		t.Ha.Trigger(Select, "Borte");
-		Assert.AreEqual(0, t.Actuator.Scenes.Count);
-
-		t.Ha.Trigger(Master, "on");
-
-		Assert.AreEqual(0, t.Actuator.Scenes.Count,
-			"nothing queues a command the muzzle refused; the away mode still stands and the rooms take it from there");
-	}
-
 	// ===================== composing house state =====================
 
 	/// <summary>Holds every thread that reaches a named log line, so a test can see how many got there at once.</summary>
@@ -228,7 +212,6 @@ public sealed class LightingOrchestratorTests
 		FakeHaContext ha = new();
 		ha.SetState(Person, "home");
 		ha.SetState(Select, "Normal");
-		ha.SetState(Master, "on");
 
 		AdaptiveLightingConfig config = new()
 		{
@@ -236,8 +219,7 @@ public sealed class LightingOrchestratorTests
 			{
 				Persons = [Person],
 				AwayDebounceMinutes = 5,
-				HouseMode = WithScenes(),
-				KillSwitchEntity = Master
+				HouseMode = WithScenes()
 			},
 			Periods = [new TimePeriodConfig { Id = "day", Name = "day", Start = "07:00" }]
 		};
@@ -278,7 +260,6 @@ public sealed class LightingOrchestratorTests
 		FakeHaContext ha = new();
 		ha.SetState(Person, "home");
 		ha.SetState(Select, "night");
-		ha.SetState(Master, "on");
 		ha.SetState(Nap, "off");
 		ha.SetState(Stue, "off");
 		ha.SetState(StueMotion, "off");
@@ -297,8 +278,7 @@ public sealed class LightingOrchestratorTests
 						new() { Value = " Night ", Kind = ModeKind.Sleep },
 						new() { Value = " Nap ", Kind = ModeKind.Sleep, ActivateWhileOn = [Nap] }
 					]
-				},
-				KillSwitchEntity = Master
+				}
 			},
 			Periods = [new TimePeriodConfig { Id = "evening", Name = "evening", Start = "18:00", BrightnessPct = 70, ColorTempKelvin = 2700 }],
 			Areas = [new AreaConfig { Id = "stue", Name = "Stue", Lights = [Stue], MotionSensors = [StueMotion] }]
@@ -331,7 +311,6 @@ public sealed class LightingOrchestratorTests
 		FakeHaContext ha = new();
 		ha.SetState(Person, "home");
 		ha.SetState(Select, selectState);
-		ha.SetState(Master, paused ? "off" : "on");
 		ha.SetState(Stue, "on");
 		ha.SetState(StueMotion, "off");
 
@@ -349,7 +328,7 @@ public sealed class LightingOrchestratorTests
 						new() { Value = "Borte", Kind = ModeKind.Away }
 					]
 				},
-				KillSwitchEntity = Master,
+				Enabled = !paused,
 				CircadianTickSeconds = 600
 			},
 			Periods = [new TimePeriodConfig { Id = "evening", Name = "evening", Start = "18:00", BrightnessPct = 70, ColorTempKelvin = 2700 }],

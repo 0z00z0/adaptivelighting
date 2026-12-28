@@ -66,24 +66,8 @@ public class GlobalConfig
 	/// <summary><c>person.*</c> / <c>device_tracker.*</c> ids to watch. Empty means "discover every person entity".</summary>
 	public List<string> Persons { get; set; } = [];
 
-	/// <summary>Entity gating the whole engine; <c>null</c> means the built-in app switch. Read through <see cref="EffectiveKillSwitchEntity"/>, never directly.</summary>
-	public string? KillSwitchEntity { get; set; }
-
-	/// <summary>When <c>true</c> the switch is an enabled flag, so <c>off</c> kills the engine.</summary>
-	public bool KillSwitchActiveWhenOff { get; set; } = true;
-
-	/// <summary>The kill switch actually read: this document's own, else <paramref name="defaultKillSwitchEntity"/>.</summary>
-	// The default is the app's built-in switch, known only to the host, so it is passed in and never stored here.
-	public string? EffectiveKillSwitchEntity(string? defaultKillSwitchEntity) =>
-		KillSwitchEntity is { Length: > 0 } ? KillSwitchEntity : defaultKillSwitchEntity;
-
-	/// <summary>Whether the effective kill switch is the built-in default, not an operator's own entity.</summary>
-	/// <remarks>
-	///     While defaulted the switch is always an enabled flag, whatever <see cref="KillSwitchActiveWhenOff"/> says;
-	///     that flag governs an explicit entity only, and both mode readers consult this so their polarity agrees.
-	/// </remarks>
-	public bool KillSwitchIsDefaulted(string? defaultKillSwitchEntity) =>
-		string.IsNullOrWhiteSpace(KillSwitchEntity) && defaultKillSwitchEntity is { Length: > 0 };
+	/// <summary>The master switch: <c>false</c> pauses every light command in the house. No Home Assistant entity stands in for it.</summary>
+	public bool Enabled { get; set; } = true;
 
 	/// <summary>The house-mode select and its option kinds. <c>null</c> when unconfigured.</summary>
 	public HouseModeConfig? HouseMode { get; set; }
