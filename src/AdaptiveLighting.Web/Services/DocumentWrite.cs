@@ -29,6 +29,17 @@ public static class DocumentWrite
 		}
 	}
 
+	/// <summary>Writes the master switch and nothing else, over the document as the file holds it.</summary>
+	public static SaveResult SetLightingOn(LightingEngineHost engine, bool on)
+	{
+		ArgumentNullException.ThrowIfNull(engine);
+
+		AdaptiveLightingConfig document = engine.Store.Load();
+		document.Global.Enabled = on;
+
+		return engine.Save(document);
+	}
+
 	/// <summary>The refusal, in the shape the save bar already renders.</summary>
 	public static SaveResult Conflict(ValidationResult? validation) =>
 		new(SaveStatus.Conflicted,

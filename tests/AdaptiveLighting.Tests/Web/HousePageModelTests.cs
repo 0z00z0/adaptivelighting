@@ -72,6 +72,61 @@ public sealed class HousePageModelTests
 	}
 
 	[TestMethod]
+	public void The_Master_Switch_Is_Written_At_Once_And_Can_Always_Be_Turned_Back_On()
+	{
+		HousePageModel model = Model(ThreeRooms(), running: true);
+		model.Start(null);
+		Assert.IsTrue(model.LightingIsOn, "On unless somebody has switched it off.");
+
+		model.ToggleMaster();
+
+		Assert.IsFalse(model.LightingIsOn);
+		Assert.IsFalse(Saved().Global.Enabled, "Stored, so a restart keeps it.");
+		Assert.IsFalse(model.ShowSaveBar, "Already saved, so there is nothing left to save.");
+
+		model.ToggleMaster();
+
+		Assert.IsTrue(model.LightingIsOn);
+		Assert.IsTrue(Saved().Global.Enabled);
+	}
+
+	[TestMethod]
+	public void The_Master_Switch_Leaves_An_Unsaved_Edit_Unsaved_And_Savable()
+	{
+		HousePageModel model = Model(ThreeRooms(), running: true);
+		model.Start(null);
+		model.HouseName = "Edited in the page";
+
+		model.ToggleMaster();
+
+		Assert.AreEqual("Preview house", Saved().ConfigName, "Only the switch is written.");
+		Assert.IsTrue(model.HasUnsavedEdits);
+
+		model.Save();
+
+		Assert.AreEqual("Edited in the page", Saved().ConfigName, "The switch's own write is not a conflict.");
+		Assert.IsFalse(Saved().Global.Enabled, "Nor does the save turn the lighting back on.");
+	}
+
+	[TestMethod]
+	public void The_Master_Switch_Does_Not_Hide_Somebody_Elses_Write_From_The_Next_Save()
+	{
+		HousePageModel model = Model(ThreeRooms(), running: true);
+		model.Start(null);
+		model.HouseName = "Edited in the page";
+
+		AdaptiveLightingConfig elsewhere = ThreeRooms();
+		elsewhere.ConfigName = "Edited somewhere else";
+		File.WriteAllText(_path, LightingConfigDocument.Serialize(elsewhere));
+
+		model.ToggleMaster();
+		model.Save();
+
+		Assert.AreEqual(SaveStatus.Conflicted, model.Result?.Status);
+		Assert.AreEqual("Edited somewhere else", Saved().ConfigName);
+	}
+
+	[TestMethod]
 	public void Reload_From_Home_Assistant_Is_Refused_While_An_Edit_Is_Unsaved()
 	{
 		HousePageModel model = Model();
@@ -196,6 +251,9 @@ public sealed class HousePageModelTests
 
 	private string[] OnDisk() =>
 		[.. LightingConfigDocument.Deserialize(File.ReadAllText(_path)).Config.Areas.Select(area => area.AreaId ?? "")];
+
+	private AdaptiveLightingConfig Saved() => LightingConfigDocument.Deserialize(File.ReadAllText(_path)).Config;
+
 	/// <summary>
 	///     Switching a room on has to reach the engine on the press. Until it does the room resolves nothing and
 	///     runs nothing, whatever the page shows.

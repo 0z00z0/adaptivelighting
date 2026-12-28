@@ -15,7 +15,7 @@ names in both repositories:
 - `Adaptive.Settings`, 28 files: the configuration document and its root `AdaptiveLightingConfig`, the period,
   house-mode and period-select types, validation and normalising, the document's path and store, the engine host
   that saves it, and the web write path.
-- `Adaptive.Engine`, 47 files: periods, house mode and house state, the clock, area discovery and naming, the
+- `Adaptive.Engine`, 48 files: periods, house mode and house state, the clock, area discovery and naming, the
   override detector, the state-store files, the room-history and last-period stores, the last-seen cache, the mode
   service, and the Home Assistant helper extensions of `AdaptiveLighting.Extensions`.
 - `Adaptive.UI`, 34 files: the shared components, the house page model and its helpers, the commissioning board,
@@ -280,10 +280,8 @@ room in the document that then fails to resolve takes no test, and its fixtures 
 Validator rules are one class per section under `Configuration/Validation/`: global settings, periods, house
 mode, period select and areas. The validator receives everything outside the document in one
 `ValidationContext` — known entity, area and label ids, the labels in use, the live options of both selects,
-the built-in kill switch and the retired-key sentences — rather than as separate optional collections.
-Validation does not write into the document: the built-in kill switch is known only to the host, and it
-reaches the validator through the context, the engine through a constructor argument, and the pages through
-the host. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not on the model.
+and the retired-key sentences — rather than as separate optional collections. Validation does not write into
+the document. Retired-key sentences travel on `DocumentReadResult.RetiredKeys`, not on the model.
 
 ### A missing entity warns, and the room runs
 
@@ -709,8 +707,8 @@ time. Same shape as the held-motion defect in `AreaController`, one level up.
 
 `ModeMonitor.ArmGraceExpiryCheck` schedules one look at the instant the grace runs out, measured from
 `_activatedAt` — the moment the mode was set, not the moment an event was dropped. `OnGraceExpired` resets when
-a reset source is still reading on. It is a `SerialDisposable`, armed at start, on every select movement and
-when the master switch lifts, so a mode change cancels the check belonging to the mode that has gone.
+a reset source is still reading on. It is a `SerialDisposable`, armed at start and on every select movement, so
+a mode change cancels the check belonging to the mode that has gone.
 
 **Only the on/off sources are read.** `person.*` and `device_tracker.*` answer where somebody is, not whether a
 room is occupied, and a phone that never left sits at `home` for ever; counting that as presence held would
@@ -719,8 +717,8 @@ domains keep the arrival edge they have always had. `IsOn` answers false for `un
 sensor that has stopped answering holds nothing.
 
 **It cannot repeat.** A landed reset puts the select on the Normal option, which carries no presence rule, so
-the next arming cancels itself. A reset the master switch refused writes nothing and is armed again when the
-switch comes back.
+the next arming cancels itself. A reset the master switch refused writes nothing; switching it back on starts
+the engine again, and starting arms it.
 
 **The grace itself is unchanged**, and so is everything that enters an away mode. What changes is only what
 happens at the far end of a grace that swallowed the one report there was.
@@ -744,6 +742,19 @@ transition and no second line.
 **Nothing else assumes.** A departure the select never took is better not happening than happening and then
 coming undone, so the quiet-time rule, a period's `SetsModeId` and the across-restart catch-up all wait for
 the echo as they always have.
+
+### The master switch is a setting, not an entity
+
+`Global.Enabled` is the switch, stored in the document and on by default. The page writes it at once through
+`DocumentWrite.SetLightingOn` and `LightingEngineHost.Save`, on a freshly read document, so unsaved edits on
+the page stay unsaved and somebody else's write to the file is still a conflict for the next save.
+
+- Pausing and resuming are saves, so each rebuilds the engine. Resuming therefore does what any save does: the
+  rooms adopt what is lit, a running presence grace is armed, and a house-mode scene that stands is applied.
+- No Home Assistant entity is read or written for it. NetDaemon's own switch for the app can still stop the
+  app itself; nothing here reads it.
+- A save is refused for a document-level error, the switch's included. An engine never runs on such a document,
+  so there is nothing to pause.
 
 ### The master switch stops the select as well as the lights
 
@@ -3120,8 +3131,8 @@ never both, so "the engine owns the period select" is `OptionForPeriod is not nu
 that decided it. The mode select's is `HouseModeConfig.HomeAssistantDecides`.
 
 `SchedulePeriodic` does not fire immediately: its first callback is one full period away. Anything that must be
-true from the first instant has to be done in `Start` as well, which is why the period select is written there
-and again when the master switch releases. Neither crosses a boundary, and a boundary is all the tick watches.
+true from the first instant has to be done in `Start` as well, which is why the period select is written there.
+A start crosses no boundary, and a boundary is all the tick watches.
 
 ### One reconciliation for both helpers
 

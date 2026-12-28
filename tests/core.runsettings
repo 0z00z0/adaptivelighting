@@ -90,8 +90,7 @@
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ModeMonitorTests.NoMotionActivation_MotionRestartsTheClock
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ModeMonitorTests.ActivateWhileOn_EntityOn_OverridesSelect
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ModeMonitorTests.HomeAssistantAuthority_NoMotionAutoAway_IsDormant
-			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ModeMonitorTests.KillSwitch_EnabledFlagPolarity_ByDefault
-			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ModeMonitorTests.KillSwitch_Unavailable_FailsOpen
+			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.LightingOrchestratorTests.A_Paused_House_Does_Not_Take_Charge_Of_Lit_Rooms_At_Start_Up
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.ModeMonitorTests.MasterSwitch_StopsAPeriodSettingTheMode
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.HouseModeAuthorityTests.Home_Assistants_Authority_With_An_Entity_Owns_The_Mode
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.HouseModeAuthorityTests.An_Authority_Without_An_Entity_Decides_Nothing
@@ -193,8 +192,7 @@
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.RoomWriteTests.Save_WhenThisRoomChangedUnderneath_IsRefused
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.RoomWriteTests.Save_WithADocumentTheEngineCannotRun_IsRejectedAndWritesNothing
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.AreaSetupServiceTests.A_Run_With_Nothing_Ticked_Leaves_The_Document_Byte_Identical
-			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.GlobalConfigTests.EffectiveKillSwitchEntity_PrefersExplicit_ElseDefault_ElseNull
-			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.NetDaemonAppSwitchTests.EntityIdForTypeName_MatchesNetDaemonStateManagerSlug
+			| FullyQualifiedName=AdaptiveLighting.Tests.Web.HousePageModelTests.The_Master_Switch_Is_Written_At_Once_And_Can_Always_Be_Turned_Back_On
 
 			<!-- The word the engine sends for the everyday house mode. Home Assistant automations match on it. -->
 			| FullyQualifiedName=AdaptiveLighting.Tests.Lighting.HaStatePublisherTests.The_Everyday_Kind_Is_Published_As_Home_And_Read_Back_As_Itself

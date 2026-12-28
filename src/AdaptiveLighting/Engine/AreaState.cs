@@ -102,7 +102,7 @@ public enum AutoOnBlock
 	/// <summary>Automatic lighting is switched off for this area.</summary>
 	Disabled,
 
-	/// <summary>The master switch is on, so the engine commands nothing anywhere.</summary>
+	/// <summary>The master switch is off, so the engine commands nothing anywhere.</summary>
 	KillSwitch,
 
 	/// <summary>The house-mode select stands on an away option.</summary>

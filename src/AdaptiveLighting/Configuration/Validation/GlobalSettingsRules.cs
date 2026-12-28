@@ -42,17 +42,6 @@ internal static class GlobalSettingsRules
 		foreach (string person in global.Persons.Where(person => !knownEntityIds.Contains(person)))
 			result.AddWarning($"Global.Persons names '{person}', which Home Assistant does not know. It is left out of who is home; with nobody known, the house counts as home.");
 
-		// Never an error: the engine fails open on an unreadable kill switch, so a missing one cannot darken the
-		// house, and the built-in switch may simply not be visible to the standalone web host yet.
-		if (global.EffectiveKillSwitchEntity(context.DefaultKillSwitchEntity) is { Length: > 0 } killSwitch
-			&& !knownEntityIds.Contains(killSwitch))
-		{
-			if (global.KillSwitchEntity is { Length: > 0 })
-				result.AddWarning($"Global.KillSwitchEntity refers to '{killSwitch}', which Home Assistant does not know — the engine runs ungated (it fails open on a missing switch). Clear it to fall back to the built-in switch.");
-			else
-				result.AddWarning($"The built-in master switch '{killSwitch}' is not known to Home Assistant yet; the state manager creates it at app start.");
-		}
-
 		// Fails open: an unknown or non-sensor id leaves the following rooms with no reading, so they count as dark.
 		if (global.OutdoorLuxSensor is { Length: > 0 } outdoorLux)
 		{

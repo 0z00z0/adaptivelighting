@@ -121,7 +121,6 @@ public sealed class LightingEngineHost : IDisposable
 	private IHaContext? _ha;
 	private IHaRegistry? _registry;
 	private IScheduler? _scheduler;
-	private string? _defaultKillSwitchEntity;
 	private LightingOrchestrator? _orchestrator;
 
 	// The retired-key sentences of the file as last read. Swapped whole, so Validate outside the gate reads one list.
@@ -199,9 +198,6 @@ public sealed class LightingEngineHost : IDisposable
 
 	/// <summary>The house-wide things the engine did to itself: one row per rebuild, never one per area.</summary>
 	public IObservable<EngineNotice> Notices => _notices;
-
-	/// <summary>The app's enable switch, or <c>null</c> before <see cref="Attach"/>: the kill switch when the document names none.</summary>
-	public string? DefaultKillSwitchEntity => _defaultKillSwitchEntity;
 
 	/// <summary>Whether Home Assistant is handed over yet. Until then the UI can edit and save, but nothing starts.</summary>
 	public bool IsAttached => _ha is not null;
@@ -370,8 +366,7 @@ public sealed class LightingEngineHost : IDisposable
 			: "This room is not running: no lights resolved for it, so there is nothing to command.";
 
 	/// <summary>Hands this host the Home Assistant connection it rebuilds against, once, from the house's <c>[NetDaemonApp]</c>.</summary>
-	/// <remarks><c>defaultKillSwitchEntity</c> comes from <see cref="NetDaemonAppSwitch"/> and is never written to YAML.</remarks>
-	public void Attach(IHaContext ha, IHaRegistry registry, IScheduler scheduler, string? defaultKillSwitchEntity = null)
+	public void Attach(IHaContext ha, IHaRegistry registry, IScheduler scheduler)
 	{
 		ArgumentNullException.ThrowIfNull(ha);
 		ArgumentNullException.ThrowIfNull(registry);
@@ -382,7 +377,6 @@ public sealed class LightingEngineHost : IDisposable
 			_ha = ha;
 			_registry = registry;
 			_scheduler = scheduler;
-			_defaultKillSwitchEntity = defaultKillSwitchEntity;
 		}
 
 		// NetDaemon constructs the app only after its state cache has read the house, so this is the moment.
@@ -610,7 +604,6 @@ public sealed class LightingEngineHost : IDisposable
 			LabelsInUse = facts.LabelsInUse,
 			LivePeriodSelectOptions = facts.PeriodSelectOptions,
 			KnownLabelIds = facts.LabelIds,
-			DefaultKillSwitchEntity = _defaultKillSwitchEntity,
 			RetiredKeys = _retiredKeys,
 			LeavesOf = ha is null ? null : entityId => AreaEntityResolver.LeavesOf(ha, entityId),
 			KeptLeavesOf = ha is null
@@ -800,7 +793,6 @@ public sealed class LightingEngineHost : IDisposable
 				// A save is not a boundary that went by while the engine was down; the note on disk cannot tell
 				// the two apart on its own.
 				afterSave: notice is EngineNoticeKind.SettingsSaved,
-				defaultKillSwitchEntity: _defaultKillSwitchEntity,
 				carried: carried,
 				commandLog: config.Global.CommandLog
 					? new CommandLog(CommandLog.DirectoryBeside(_store.FilePath), _loggerFactory.CreateLogger<CommandLog>())

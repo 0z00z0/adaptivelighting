@@ -407,7 +407,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		_areas = _catalog.Areas(_config.Global);
 		LabelOptions = _catalog.LabelOptions();
 		PersonOptions = _catalog.EntitiesInDomains("person", "device_tracker");
-		Switches = _catalog.EntitiesInDomains("input_boolean", "switch");
 		InputSelects = _catalog.EntitiesInDomains("input_select");
 		Scenes = _catalog.EntitiesInDomains("scene");
 		DateTimes = _catalog.DateTimeEntities();
@@ -512,8 +511,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	public IReadOnlyList<EntityOption> PersonOptions { get; private set; } = [];
 
-	public IReadOnlyList<EntityOption> Switches { get; private set; } = [];
-
 	public IReadOnlyList<EntityOption> InputSelects { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> Scenes { get; private set; } = [];
@@ -588,7 +585,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 		_liveStates = states;
 		_lowBatteries = batteries;
-		MasterSwitch = _modes.GetMasterSwitch();
+		LightingIsOn = _modes.AdaptiveLightingOn;
 	}
 
 	/// <summary>What a room's row says about low motion sensor batteries, or <c>null</c> while none is low.</summary>
@@ -1570,101 +1567,68 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		_ => $"{EmbedFrom.Count} addresses"
 	};
 
-	public string? KillSwitchEntity => _config.Global.KillSwitchEntity;
+	/// <summary>The master switch as the file holds it.</summary>
+	public bool LightingIsOn { get; private set; } = true;
 
-	/// <summary>Whether the app's own switch is in use, which is what hides the polarity dropdown.</summary>
-	public bool UsesBuiltInKillSwitch => string.IsNullOrWhiteSpace(_config.Global.KillSwitchEntity);
-
-	public string? EffectiveKillSwitchEntity => _config.Global.EffectiveKillSwitchEntity(_engine.DefaultKillSwitchEntity);
-
-	/// <summary>Which way round the master switch reads, as the segment the select stands on.</summary>
-	public string KillSwitchPolarityValue => _config.Global.KillSwitchActiveWhenOff ? "true" : "false";
-
-	public void SetKillSwitchEntity(string? value)
-	{
-		_config.Global.KillSwitchEntity = value;
-		Revalidate();
-	}
-
-	public void SetKillSwitchPolarity(string? value)
-	{
-		_config.Global.KillSwitchActiveWhenOff = string.Equals(value, "true", StringComparison.Ordinal);
-		Revalidate();
-	}
-
-	/// <summary>The master switch as this page reads it live, or <c>null</c> before the built-in default resolves.</summary>
-	public MasterSwitchView? MasterSwitch { get; private set; }
-
-	/// <summary>What the master switch says on hover, matching the dashboard's own control.</summary>
-	public string MasterTitle
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return string.Empty;
-
-			if (!master.IsAvailable)
-			{
-				return master.IsReady
-					? "Home Assistant doesn't know this switch."
-					: "Waiting for Home Assistant.";
-			}
-
-			return master.Toggle.CanToggle
-				? $"Turn adaptive lighting {(master.AdaptiveLightingOn ? "off" : "on")}"
-				: "This entity can't be switched on or off.";
-		}
-	}
+	/// <summary>What the master switch says on hover.</summary>
+	public string MasterTitle => $"Turn adaptive lighting {(LightingIsOn ? "off" : "on")}";
 
 	/// <summary>The line under the master switch, or <c>null</c> when the switch is simply on.</summary>
-	public string? MasterNote
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return null;
+	public string? MasterNote =>
+		MasterNoteMore is not null ? "Not saved"
+		: LightingIsOn ? null
+		: "Paused";
 
-			if (!master.IsAvailable)
-				return master.IsReady ? "Switch not found" : "Waiting for Home Assistant";
+	/// <summary>Why the last press of the master switch was not saved, which stands until the next press.</summary>
+	public string? MasterNoteMore { get; private set; }
 
-			return master.AdaptiveLightingOn ? null : "Paused";
-		}
-	}
-
-	/// <summary>What the (i) beside <see cref="MasterNote"/> explains.</summary>
-	public string? MasterNoteMore
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return null;
-
-			if (!master.IsAvailable)
-			{
-				return master.IsReady
-					? "Home Assistant doesn't know the master switch, so its state can't be shown."
-					: "Home Assistant hasn't answered yet, so the switch's state is unknown.";
-			}
-
-			return master.AdaptiveLightingOn
-				? null
-				: "Nothing was turned off, but no lights will change until it is turned back on.";
-		}
-	}
-
-	/// <summary>How much <see cref="MasterNote"/> matters: a paused house needs attention.</summary>
-	public InfoSeverity MasterNoteSeverity =>
-		MasterSwitch is { IsAvailable: true, AdaptiveLightingOn: false } ? InfoSeverity.Bad : InfoSeverity.Neutral;
-
-	/// <summary>Flips the master switch through the config-resolved toggle, then re-reads it.</summary>
-	/// <remarks>A live Home Assistant call, not a document edit: it never arms the save bar.</remarks>
+	/// <summary>Writes the master switch at once, on its own, leaving every unsaved edit on the page unsaved.</summary>
 	public void ToggleMaster()
 	{
-		if (MasterSwitch is { IsAvailable: true, Toggle.CanToggle: true } master)
-			_modes.Toggle(master.Toggle);
+		bool on = !LightingIsOn;
 
-		MasterSwitch = _modes.GetMasterSwitch();
+		try
+		{
+			// Asked before the write, which moves the file on.
+			bool draftIsCurrent = !DocumentWrite.ChangedUnderneath(_engine.Store, _documentStamp);
+			SaveResult result = DocumentWrite.SetLightingOn(_engine, on);
+
+			MasterNoteMore = result.Written ? null : result.Message;
+
+			if (result.Written)
+				TakeOver(on, draftIsCurrent);
+		}
+		catch (LightingConfigException exception)
+		{
+			MasterNoteMore = exception.Message;
+		}
+
+		LightingIsOn = _modes.AdaptiveLightingOn;
 		Notify();
+	}
+
+	/// <summary>Brings the draft level with the file the master switch has just written.</summary>
+	/// <remarks>A draft that was already behind the file keeps its old stamp, so its save is still refused.</remarks>
+	private void TakeOver(bool on, bool draftIsCurrent)
+	{
+		if (!_dirty)
+		{
+			Reload();
+
+			return;
+		}
+
+		_config.Global.Enabled = on;
+
+		if (draftIsCurrent)
+		{
+			AdaptiveLightingConfig saved = _engine.Store.Load();
+			_documentStamp = ConfigStamp.OfDocument(saved);
+			AnchorRoomStamps(saved);
+			_cleanDocument = LightingConfigDocument.Serialize(saved);
+		}
+
+		Revalidate();
 	}
 
 	/// <summary>A label for logs and notifications, so two houses can be told apart.</summary>

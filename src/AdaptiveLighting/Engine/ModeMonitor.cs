@@ -21,7 +21,6 @@ public sealed class ModeMonitor : IDisposable
 {
 	private readonly IHaContext _ha;
 	private readonly GlobalConfig _global;
-	private readonly string? _defaultKillSwitchEntity;
 	private readonly ILogger _logger;
 	private readonly IScheduler _scheduler;
 	private readonly IReadOnlyList<TimePeriodConfig> _periods;
@@ -74,11 +73,9 @@ public sealed class ModeMonitor : IDisposable
 		IReadOnlyDictionary<string, IReadOnlyList<string>>? motionSensorsByArea = null,
 		TimeZoneInfo? zone = null,
 		IObservable<Unit>? sunMoved = null,
-		bool afterSave = false,
-		string? defaultKillSwitchEntity = null)
+		bool afterSave = false)
 	{
 		_sunMoved = sunMoved;
-		_defaultKillSwitchEntity = defaultKillSwitchEntity;
 		_ha = ha ?? throw new ArgumentNullException(nameof(ha));
 		_global = global ?? throw new ArgumentNullException(nameof(global));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -96,7 +93,7 @@ public sealed class ModeMonitor : IDisposable
 			periods, global, sunTimes, roomLevels: null, periodSelect?.ReadPeriod, _motionPeriods.StateOf, resolvedZone);
 
 		_modes = new HouseModeRules(
-			_ha, _global, defaultKillSwitchEntity, _logger, _scheduler, _areaMotionSensors, _gate, _subscriptions,
+			_ha, _global, _logger, _scheduler, _areaMotionSensors, _gate, _subscriptions,
 			() => IsDisposed, RaiseChanged);
 
 		_periodTracker = new PeriodTracker(
@@ -106,16 +103,11 @@ public sealed class ModeMonitor : IDisposable
 		_boundary = new BoundaryTimer(_scheduler, () => _circadian.NextBoundary(_scheduler.Now), OnTick, _logger);
 	}
 
-	/// <summary>Fires whenever the kill switch or the house-mode select changes state.</summary>
+	/// <summary>Fires whenever the house mode or what forces it may have changed.</summary>
 	public IObservable<Unit> Changed => _changed;
 
 	/// <summary>Whether the engine is currently forbidden from commanding anything.</summary>
 	public bool KillSwitchActive => _modes.KillSwitchActive;
-
-	/// <summary>Whether the master switch reading <paramref name="state"/> pauses the engine.</summary>
-	// The one copy of the rule; pages call this too.
-	public static bool KillSwitchPauses(GlobalConfig global, string? defaultKillSwitchEntity, EntityState? state) =>
-		HouseModeRules.KillSwitchPauses(global, defaultKillSwitchEntity, state);
 
 	/// <summary>The house-mode option string, or <c>null</c> when the select is unconfigured or has never answered.</summary>
 	public string? CurrentModeValue => _modes.CurrentModeValue;
@@ -149,29 +141,6 @@ public sealed class ModeMonitor : IDisposable
 			// Both halves seed under the one gate. A file read is safe here only because nothing else is running yet.
 			_modes.StampStart(_scheduler.Now);
 			startingPeriod = _periodTracker.BeginRun(_scheduler.Now);
-		}
-
-		if (_global.EffectiveKillSwitchEntity(_defaultKillSwitchEntity) is { Length: > 0 } killSwitch)
-		{
-			_logger.LogInformation("Watching kill switch {EntityId}.", killSwitch);
-			_subscriptions.Add(_ha.Entity(killSwitch)
-				.StateChanges()
-				.SubscribeSafe(
-					_ =>
-					{
-						// Coming back from the master switch crosses no boundary, so nothing else re-asserts the
-						// helper and it would read the period paused in until the next tick.
-						if (!KillSwitchActive)
-						{
-							_periodTracker.MirrorPeriodSelect(_circadian.ActivePeriodId(_scheduler.Now));
-
-							// A grace that ran out while the engine was muzzled wrote nothing and left nothing armed.
-							_modes.ArmGraceExpiryCheck();
-						}
-
-						RaiseChanged();
-					},
-					_logger));
 		}
 
 		_modes.Subscribe();

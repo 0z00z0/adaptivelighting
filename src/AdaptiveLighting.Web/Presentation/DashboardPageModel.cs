@@ -195,9 +195,6 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	/// <summary>What Home Assistant says the house mode is, or <c>null</c> before it has said.</summary>
 	public HouseModeView? HouseMode { get; private set; }
 
-	/// <summary>The master switch as the document resolves it.</summary>
-	public MasterSwitchView? MasterSwitch { get; private set; }
-
 	/// <summary>Who the house counts as home.</summary>
 	public IReadOnlyList<PersonView> People { get; private set; } = [];
 
@@ -208,76 +205,6 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	/// <remarks>Read against <see cref="Now"/> where it is drawn: the panel must not carry a stale one once the
 	/// mode has landed.</remarks>
 	public TransientMessage ModeConfirmation => _modeConfirmation;
-
-	/// <summary>The line under the master switch, or <c>null</c> when the switch is simply on.</summary>
-	public string? MasterNote
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return null;
-
-			if (!master.IsAvailable)
-				return master.IsReady ? "Switch not found" : "Waiting for Home Assistant";
-
-			return master.AdaptiveLightingOn ? null : "Paused";
-		}
-	}
-
-	/// <summary>What the (i) beside <see cref="MasterNote"/> explains.</summary>
-	public string? MasterNoteMore
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return null;
-
-			if (!master.IsAvailable)
-			{
-				return master.IsReady
-					? "Home Assistant doesn't know the master switch, so its state can't be shown."
-					: "Home Assistant hasn't answered yet, so the switch's state is unknown.";
-			}
-
-			return master.AdaptiveLightingOn
-				? null
-				: "Nothing was turned off, but no lights will change until it is turned back on.";
-		}
-	}
-
-	/// <summary>How much <see cref="MasterNote"/> matters: a paused house needs attention.</summary>
-	public InfoSeverity MasterNoteSeverity =>
-		MasterSwitch is { IsAvailable: true, AdaptiveLightingOn: false } ? InfoSeverity.Bad : InfoSeverity.Neutral;
-
-	/// <summary>What the master switch says on hover.</summary>
-	public string MasterTitle
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return string.Empty;
-
-			if (!master.IsAvailable)
-			{
-				return master.IsReady
-					? "Home Assistant doesn't know this switch."
-					: "Waiting for Home Assistant.";
-			}
-
-			return master.Toggle.CanToggle
-				? $"Turn adaptive lighting {(master.AdaptiveLightingOn ? "off" : "on")}"
-				: "This entity can't be switched on or off.";
-		}
-	}
-
-	/// <summary>Flips the master switch through the config-resolved toggle, then re-reads the house state.</summary>
-	public void ToggleMaster()
-	{
-		if (MasterSwitch is { IsAvailable: true, Toggle.CanToggle: true } master)
-			_service.Toggle(master.Toggle);
-
-		ReadHouseState();
-	}
 
 	/// <summary>Switches the house mode, then re-reads.</summary>
 	/// <remarks>The service call is fire and forget, so what is set here is a requested acknowledgement; the
@@ -452,17 +379,15 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private void ReadHouseState()
 	{
 		HouseMode = _service.GetHouseMode();
-		MasterSwitch = _service.GetMasterSwitch();
 		People = _service.GetPeople();
 	}
 
 	/// <summary>Everything the house bar draws, so it is redrawn only when one of them has moved.</summary>
 	private HouseBarState HouseBar =>
-		new(HouseMode, MasterSwitch, People.Count, ModeMessage, _modeConfirmation.TextAt(Now));
+		new(HouseMode, People.Count, ModeMessage, _modeConfirmation.TextAt(Now));
 
 	private readonly record struct HouseBarState(
 		HouseModeView? HouseMode,
-		MasterSwitchView? MasterSwitch,
 		int PeopleCount,
 		string? ModeMessage,
 		string? ModeConfirmation);

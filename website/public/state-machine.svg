@@ -132,9 +132,9 @@
 	<rect x="680" y="508" width="300" height="46" rx="7" fill="var(--idle-bg)" stroke="var(--idle)" stroke-width="1.5" stroke-dasharray="4 3"/>
 	<text x="830" y="530" class="st" fill="var(--idle)" text-anchor="middle">Disabled</text>
 	<text x="830" y="545" class="cap" text-anchor="middle">still watching, never commanding</text>
-	<text x="680" y="576" class="pa">KillSwitchEntity · KillSwitchActiveWhenOff</text>
+	<text x="680" y="576" class="pa">Enabled (the whole house)</text>
 	<text x="680" y="591" class="pa">Enabled (per area)</text>
-	<text x="680" y="606" class="pa">NetDaemon's own app switch kills everything</text>
+	<text x="680" y="606" class="pa">NetDaemon's own app switch stops the app itself</text>
 
 	<rect x="0" y="636" width="300" height="46" rx="7" fill="var(--idle-bg)" stroke="var(--idle)" stroke-width="1.5" stroke-dasharray="4 3"/>
 	<text x="150" y="658" class="st" fill="var(--idle)" text-anchor="middle">SceneHold</text>

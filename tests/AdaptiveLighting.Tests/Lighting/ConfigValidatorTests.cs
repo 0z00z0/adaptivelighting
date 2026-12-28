@@ -1185,28 +1185,6 @@ public sealed class ConfigValidatorTests
 	}
 
 	[TestMethod]
-	public void KillSwitch_Unknown_OnlyWarns_NeverStopsTheDocument()
-	{
-		// The engine fails open on a missing kill switch, so an unknown one never stops the document.
-		AdaptiveLightingConfig explicitUnknown = Minimal();
-		explicitUnknown.Global.KillSwitchEntity = "input_boolean.ghost";
-		ValidationResult explicitResult = ConfigValidator.Validate(explicitUnknown, new ValidationContext { KnownEntityIds = ["input_boolean.real"] });
-		Assert.IsTrue(explicitResult.IsValid, "an explicit kill switch HA does not know still saves — the engine fails open");
-		Assert.IsTrue(explicitResult.Warnings.Any(w => w.Contains("KillSwitchEntity", StringComparison.Ordinal)),
-			"but it warns, since it is a likely mistake");
-
-		AdaptiveLightingConfig defaultedUnknown = Minimal();
-		defaultedUnknown.Global.KillSwitchEntity = null;
-		ValidationResult result = ConfigValidator.Validate(defaultedUnknown, new ValidationContext
-		{
-			KnownEntityIds = ["input_boolean.real"],
-			DefaultKillSwitchEntity = "input_boolean.netdaemon_builtin"
-		});
-		Assert.IsTrue(result.IsValid, "a defaulted built-in switch HA has not created yet is only a warning");
-		Assert.IsTrue(result.Warnings.Any(w => w.Contains("master switch", StringComparison.Ordinal)));
-	}
-
-	[TestMethod]
 	public void PlainDuplicatePeriodStarts_AreRejected_Again()
 	{
 		// One shared period table, so there is no per-mode partitioning to excuse a collision.

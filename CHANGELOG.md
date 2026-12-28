@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- **The master switch is one switch, stored in the app.** *Adaptive lighting* under Settings is saved with the other settings the moment it is pressed, starts switched on, and reads and writes no Home Assistant entity. **Home Assistant can no longer pause the lighting through it**: a house that named its own switch loses that link, and a house paused by a switch that is off starts with the lighting on. `KillSwitchEntity` and `KillSwitchActiveWhenOff` are retired; the setting is `Global.Enabled`. (#319)
+- `LightingEngineHost.Attach` no longer takes the app's switch, and `NetDaemonAppSwitch` is removed: delete the fourth argument in the house's app class. `ModeService.GetToggles`, `GetMasterSwitch` and `Toggle` are removed; `AdaptiveLightingOn` answers instead. (#319)
 - The Lamplight room page shows the save confirmation once instead of twice.
 
 ## [2026.12.6] - 2026-12-13

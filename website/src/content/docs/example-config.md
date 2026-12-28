@@ -38,12 +38,9 @@ AdaptiveLighting.Configuration.AdaptiveLightingConfig:
     Persons:
       - person.resident
 
-    # The master switch. Omit it entirely and this app's own enable switch is
-    # used, so there is always one. Left true, the entity reads as an ENABLED
-    # flag: state "off" pauses the engine. Set it false for a true kill switch,
-    # where "on" pauses it.
-    KillSwitchEntity: input_boolean.adaptive_lighting_enabled
-    KillSwitchActiveWhenOff: true
+    # The master switch. false pauses every room: nothing is turned off, and no
+    # light is changed until it is true again.
+    Enabled: true
 
     # How long everyone must be gone before the dashboard calls the house empty.
     AwayDebounceMinutes: 5

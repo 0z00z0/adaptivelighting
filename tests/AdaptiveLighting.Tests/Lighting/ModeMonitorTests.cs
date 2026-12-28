@@ -85,7 +85,6 @@ public sealed class ModeMonitorTests
 		MovableSun? sun = null,
 		bool watchSun = true,
 		bool afterSave = false,
-		string? defaultKillSwitch = null,
 		ILogger? logger = null)
 	{
 		TestScheduler scheduler = new TestScheduler();
@@ -111,7 +110,7 @@ public sealed class ModeMonitorTests
 			ha, global, logger ?? NullLogger.Instance, scheduler,
 			schedule, () => sun?.Times ?? SunTimes.Unknown, motion ?? [], Latch(schedule, global), lastPeriod ?? note,
 			PeriodSelectReader.For(ha, global, NullLogger.Instance), zone: TimeZoneInfo.Utc,
-			sunMoved: watchSun ? sun?.Moved : null, afterSave: afterSave, defaultKillSwitchEntity: defaultKillSwitch);
+			sunMoved: watchSun ? sun?.Moved : null, afterSave: afterSave);
 
 		return new Rig(ha, scheduler, monitor, note);
 	}
@@ -1636,76 +1635,6 @@ public sealed class ModeMonitorTests
 			"with no select there is nothing to hand over, so the overlay still decides");
 	}
 
-	// ---- Master-switch default ----------------------------------------------------------------
-
-	[TestMethod]
-	public void KillSwitch_EnabledFlagPolarity_ByDefault()
-	{
-		Rig rig = Build(new GlobalConfig { KillSwitchEntity = "input_boolean.enabled", HouseMode = Mode() });
-
-		rig.Ha.SetState("input_boolean.enabled", "on");
-		Assert.IsFalse(rig.Monitor.KillSwitchActive);
-
-		rig.Ha.SetState("input_boolean.enabled", "off");
-		Assert.IsTrue(rig.Monitor.KillSwitchActive, "an enabled-flag off means muzzled");
-	}
-
-	[TestMethod]
-	public void KillSwitch_TrueKillPolarity_WhenActiveWhenOffFalse()
-	{
-		Rig rig = Build(new GlobalConfig { KillSwitchEntity = "input_boolean.kill", KillSwitchActiveWhenOff = false, HouseMode = Mode() });
-
-		rig.Ha.SetState("input_boolean.kill", "off");
-		Assert.IsFalse(rig.Monitor.KillSwitchActive);
-
-		rig.Ha.SetState("input_boolean.kill", "on");
-		Assert.IsTrue(rig.Monitor.KillSwitchActive);
-	}
-
-	[TestMethod]
-	public void KillSwitch_Unavailable_FailsOpen()
-	{
-		Rig rig = Build(new GlobalConfig { KillSwitchEntity = "input_boolean.missing", HouseMode = Mode() });
-		Assert.IsFalse(rig.Monitor.KillSwitchActive, "an entity that vanished must not muzzle the house");
-	}
-
-	[TestMethod]
-	public void KillSwitch_HonoursDefaultedEntity()
-	{
-		GlobalConfig global = new GlobalConfig
-		{
-			KillSwitchEntity = null,
-			HouseMode = Mode()
-		};
-		Rig rig = Build(global, defaultKillSwitch: "input_boolean.enable");
-
-		rig.Ha.SetState("input_boolean.enable", "off");
-		Assert.IsTrue(rig.Monitor.KillSwitchActive, "the defaulted enable switch off means the engine is muzzled");
-
-		rig.Ha.SetState("input_boolean.enable", "on");
-		Assert.IsFalse(rig.Monitor.KillSwitchActive);
-	}
-
-	[TestMethod]
-	public void KillSwitch_DefaultedForcesEnabledFlagPolarity_EvenWhenActiveWhenOffFalse()
-	{
-		// KillSwitchActiveWhenOff governs an explicit entity only. With a defaulted built-in switch the polarity is
-		// forced to the enabled-flag reading: off means muzzled.
-		GlobalConfig global = new GlobalConfig
-		{
-			KillSwitchEntity = null,
-			KillSwitchActiveWhenOff = false,
-			HouseMode = Mode()
-		};
-		Rig rig = Build(global, defaultKillSwitch: "input_boolean.enable");
-
-		rig.Ha.SetState("input_boolean.enable", "on");
-		Assert.IsFalse(rig.Monitor.KillSwitchActive, "the defaulted enable switch on means the engine is NOT killed");
-
-		rig.Ha.SetState("input_boolean.enable", "off");
-		Assert.IsTrue(rig.Monitor.KillSwitchActive, "off means muzzled");
-	}
-
 	// ---- Reset with no Normal target ----------------------------------------------------------
 
 	[TestMethod]
@@ -1734,11 +1663,8 @@ public sealed class ModeMonitorTests
 
 	// ---- the master switch ---------------------------------------------------------------------
 
-	private const string Master = "input_boolean.styring";
-
-	// Wired as the built-in enabled flag is: off is the app muzzled.
 	private static GlobalConfig Muzzled(HouseModeConfig mode) =>
-		new() { CircadianTickSeconds = 60, HouseMode = mode, KillSwitchEntity = Master };
+		new() { CircadianTickSeconds = 60, HouseMode = mode, Enabled = false };
 
 	[TestMethod]
 	public void MasterSwitch_StopsAPresenceReset_AndTheResetRunsOnceItLifts()
@@ -1749,17 +1675,13 @@ public sealed class ModeMonitorTests
 		borte.ResetPresenceSensors = [Gang];
 		borte.ResetPresenceGraceMinutes = 0;
 
-		Rig rig = Started(Muzzled(mode), startAt: Evening, initialSelect: "Borte",
-			seed: ha =>
-			{
-				ha.SetState(Gang, "off");
-				ha.SetState(Master, "off");
-			});
+		GlobalConfig global = Muzzled(mode);
+		Rig rig = Started(global, startAt: Evening, initialSelect: "Borte", seed: ha => ha.SetState(Gang, "off"));
 
 		rig.Ha.Trigger(Gang, "on");
 		Assert.AreEqual(0, SelectCalls(rig.Ha, "Hjemme"), "the app says it is paused, so it does not move the house mode");
 
-		rig.Ha.Trigger(Master, "on");
+		global.Enabled = true;
 		rig.Ha.Trigger(Gang, "off");
 		rig.Ha.Trigger(Gang, "on");
 
@@ -1770,7 +1692,7 @@ public sealed class ModeMonitorTests
 	public void MasterSwitch_StopsAPeriodSettingTheMode()
 	{
 		Rig rig = Started(Muzzled(Mode()), startAt: new DateTimeOffset(2026, 1, 15, 22, 30, 0, TimeSpan.Zero),
-			initialSelect: "Hjemme", seed: ha => ha.SetState(Master, "off"));
+			initialSelect: "Hjemme");
 
 		Advance(rig, TimeSpan.FromMinutes(45));   // past night@23:00, whose SetsModeId is Sover
 
@@ -1783,17 +1705,14 @@ public sealed class ModeMonitorTests
 		HouseModeConfig mode = Mode();
 		mode.OptionFor("Borte")!.ActivateAfterNoMotionMinutes = 30;
 
-		Rig rig = Started(Muzzled(mode), motion: [Gang], startAt: Evening, initialSelect: "Hjemme",
-			seed: ha =>
-			{
-				ha.SetState(Gang, "off");
-				ha.SetState(Master, "off");
-			});
+		GlobalConfig global = Muzzled(mode);
+		Rig rig = Started(global, motion: [Gang], startAt: Evening, initialSelect: "Hjemme",
+			seed: ha => ha.SetState(Gang, "off"));
 
 		Advance(rig, TimeSpan.FromMinutes(45));
 		Assert.AreEqual(0, SelectCalls(rig.Ha, "Borte"), "muzzled, so the quiet house does not write the select");
 
-		rig.Ha.Trigger(Master, "on");
+		global.Enabled = true;
 		Advance(rig, TimeSpan.FromMinutes(2));
 
 		Assert.AreEqual(1, SelectCalls(rig.Ha, "Borte"),

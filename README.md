@@ -112,7 +112,7 @@ internal sealed class AdaptiveLightingApp : IAsyncDisposable
                                IHaRegistry registry, IScheduler scheduler)
     {
         _engine = engine;
-        _engine.Attach(ha, registry, scheduler, NetDaemonAppSwitch.EntityIdFor(GetType()));
+        _engine.Attach(ha, registry, scheduler);
         _engine.Reload();
     }
 

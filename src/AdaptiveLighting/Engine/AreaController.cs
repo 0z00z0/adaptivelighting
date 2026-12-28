@@ -2066,7 +2066,7 @@ public sealed class AreaController : IDisposable
 		HouseGates.FirstClosed(GateState(), HouseGate.Rebuilt, HouseGate.Away) switch
 		{
 			HouseGate.Rebuilt => HouseGates.BeingRebuilt,
-			HouseGate.KillSwitch => "The master switch is on, so nothing may command a light.",
+			HouseGate.KillSwitch => "Adaptive lighting is switched off, so nothing may command a light.",
 			HouseGate.Disabled => "Automatic lighting is switched off for this room, so its lights are not the engine's to move.",
 			// A test here has nothing to give the room back: an away room's levels are the sweep's or the away
 			// scene's, and neither is captured, so the return would hand it back by sweeping it dark.
@@ -2082,7 +2082,7 @@ public sealed class AreaController : IDisposable
 		HouseGates.FirstClosed(GateState(), HouseGate.Rebuilt, HouseGate.SceneHold) switch
 		{
 			HouseGate.Rebuilt => HouseGates.BeingRebuilt,
-			HouseGate.KillSwitch => "The master switch is on, so nothing may command a light.",
+			HouseGate.KillSwitch => "Adaptive lighting is switched off, so nothing may command a light.",
 			HouseGate.Disabled => "This room is not enabled, so its lights are not this app's to switch on.",
 			HouseGate.Away => "The house is set to away, so nothing here is switched on.",
 			HouseGate.SceneHold when _house.ActiveScene is { } scene => $"A guest scene ({scene}) is holding this room.",
@@ -2094,7 +2094,7 @@ public sealed class AreaController : IDisposable
 		HouseGates.FirstClosed(GateState(), HouseGate.Rebuilt, HouseGate.SceneHold) switch
 		{
 			HouseGate.Rebuilt => HouseGates.BeingRebuilt,
-			HouseGate.KillSwitch => "The master switch is on, so nothing may command a light.",
+			HouseGate.KillSwitch => "Adaptive lighting is switched off, so nothing may command a light.",
 			HouseGate.Disabled => "This room is not enabled, so its lights are not this app's to switch off.",
 			HouseGate.Away => "The house is set to away, so its lights are left to the away rules.",
 			HouseGate.SceneHold when _house.ActiveScene is { } scene => $"A guest scene ({scene}) is holding this room.",
