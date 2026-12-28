@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace AdaptiveLighting.TestFakes;
 
 /// <summary>Captures everything logged at warning or above.</summary>
-public sealed class RecordingLogger : ILogger
+public class RecordingLogger : ILogger
 {
 	private readonly List<string> _warnings = [];
 
@@ -26,3 +26,6 @@ public sealed class RecordingLogger : ILogger
 			_warnings.Add(formatter(state, exception));
 	}
 }
+
+/// <summary>The same, for a consumer that asks for a typed logger.</summary>
+public sealed class RecordingLogger<T> : RecordingLogger, ILogger<T>;
