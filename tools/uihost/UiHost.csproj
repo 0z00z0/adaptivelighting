@@ -37,7 +37,7 @@
 			it server-renders every page once and never opens a circuit, so nothing on the page responds and it
 			reads as broken UI. B1 restores it transitively; this project has to ask.
 		-->
-		<PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="10.0.9" />
+		<PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="10.0.16" />
 	</ItemGroup>
 
 </Project>

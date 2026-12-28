@@ -29,7 +29,7 @@ public sealed class AreaViewTests
 				.Where(name => !string.Equals(name, nameof(AreaSettings.Enabled), StringComparison.Ordinal))
 		];
 
-		Assert.AreEqual(overridable.Length, AreaView.OverridableSettingCount,
+		Assert.AreEqual(AreaView.OverridableSettingCount, overridable.Length,
 			"the denominator in 'n of 16 changed' is every per-room setting except the header switch");
 
 		// And every one really is overridable on the room, or the editor counts settings it cannot change.

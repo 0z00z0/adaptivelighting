@@ -126,9 +126,9 @@ public sealed class SentenceBuilderTests
 	[TestMethod]
 	public void The_Builder_Refuses_Nothing_To_Build_With()
 	{
-		Assert.ThrowsException<ArgumentNullException>(() => SentenceBuilder.Start().Token(null!));
-		Assert.ThrowsException<ArgumentNullException>(() => SentenceBuilder.Start().When(true, null!));
-		Assert.ThrowsException<ArgumentNullException>(() => SentenceBuilder.Start().Figure("alt", null!));
-		Assert.ThrowsException<ArgumentNullException>(() => SentenceBuilder.Start().Choice("k", "l", "v", null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => SentenceBuilder.Start().Token(null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => SentenceBuilder.Start().When(true, null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => SentenceBuilder.Start().Figure("alt", null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => SentenceBuilder.Start().Choice("k", "l", "v", null!));
 	}
 }

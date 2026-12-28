@@ -204,6 +204,6 @@ public sealed class LastSeenBucketsTests
 	[TestMethod]
 	public void Classify_Refuses_To_Guess_Without_Options()
 	{
-		Assert.ThrowsException<ArgumentNullException>(() => LastSeenBuckets.Classify("sensor.a", "power", null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => LastSeenBuckets.Classify("sensor.a", "power", null!));
 	}
 }

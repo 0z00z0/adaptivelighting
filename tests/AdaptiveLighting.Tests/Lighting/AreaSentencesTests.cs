@@ -517,8 +517,8 @@ public sealed class AreaSentencesTests
 	[TestMethod]
 	public void The_Projection_Refuses_Nothing_To_Project()
 	{
-		Assert.ThrowsException<ArgumentNullException>(() => AreaSentences.ForArea(null!, Defaults()));
-		Assert.ThrowsException<ArgumentNullException>(() => AreaSentences.ForArea(Room(), null!));
-		Assert.ThrowsException<ArgumentNullException>(() => AreaSentences.ForDefaults(null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => AreaSentences.ForArea(null!, Defaults()));
+		Assert.ThrowsExactly<ArgumentNullException>(() => AreaSentences.ForArea(Room(), null!));
+		Assert.ThrowsExactly<ArgumentNullException>(() => AreaSentences.ForDefaults(null!));
 	}
 }

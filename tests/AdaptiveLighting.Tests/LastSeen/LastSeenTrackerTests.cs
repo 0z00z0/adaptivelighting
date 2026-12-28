@@ -732,6 +732,6 @@ public sealed class LastSeenTrackerTests
 		using Fixture fixture = new();
 		using LastSeenTracker tracker = fixture.Started();
 
-		Assert.ThrowsException<InvalidOperationException>(() => tracker.Start());
+		Assert.ThrowsExactly<InvalidOperationException>(() => tracker.Start());
 	}
 }

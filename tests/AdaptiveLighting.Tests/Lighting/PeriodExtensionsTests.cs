@@ -41,6 +41,6 @@ public sealed class PeriodExtensionsTests
 	{
 		List<TimePeriodConfig>? none = null;
 
-		Assert.ThrowsException<ArgumentNullException>(() => none!.ByKey("period_001"));
+		Assert.ThrowsExactly<ArgumentNullException>(() => none!.ByKey("period_001"));
 	}
 }

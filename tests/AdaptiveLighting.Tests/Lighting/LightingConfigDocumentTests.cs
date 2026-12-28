@@ -453,7 +453,7 @@ public sealed class LightingConfigDocumentTests
 	[TestMethod]
 	public void Deserialize_WithoutTheRootKey_ExplainsWhatIsThere()
 	{
-		LightingConfigException exception = Assert.ThrowsException<LightingConfigException>(() =>
+		LightingConfigException exception = Assert.ThrowsExactly<LightingConfigException>(() =>
 			LightingConfigDocument.Deserialize("SomeOtherApp:\n  Setting: 1\n"));
 
 		StringAssert.Contains(exception.Message, "SomeOtherApp");
@@ -462,7 +462,7 @@ public sealed class LightingConfigDocumentTests
 	[TestMethod]
 	public void Deserialize_OfNonsense_SaysItIsNotYaml()
 	{
-		Assert.ThrowsException<LightingConfigException>(() =>
+		Assert.ThrowsExactly<LightingConfigException>(() =>
 			LightingConfigDocument.Deserialize("\tthis: is: not: yaml\n  - [unclosed\n"));
 	}
 

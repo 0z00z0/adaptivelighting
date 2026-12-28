@@ -86,7 +86,7 @@ public sealed class AreaSnapshotCacheTests
 		IServiceScope scope = provider.CreateScope();
 		scope.ServiceProvider.GetRequiredService<IHaContext>();
 
-		Assert.ThrowsException<InvalidOperationException>(scope.Dispose);
+		Assert.ThrowsExactly<InvalidOperationException>(scope.Dispose);
 	}
 
 	[TestMethod]

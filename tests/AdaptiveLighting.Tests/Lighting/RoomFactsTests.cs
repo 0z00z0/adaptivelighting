@@ -172,7 +172,7 @@ public sealed class RoomFactsTests
 	}
 
 	[TestMethod]
-	[DynamicData(nameof(StatusCases), DynamicDataSourceType.Method)]
+	[DynamicData(nameof(StatusCases))]
 	public void The_Status_Lines_Show_Only_When_Something_Happens(string situation, AreaSnapshot snapshot, bool shown)
 	{
 		Assert.AreEqual(shown, RoomFacts.HasNews(snapshot, Now), situation);

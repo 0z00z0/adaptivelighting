@@ -343,6 +343,6 @@ public sealed class LuxCurveTests
 	[TestMethod]
 	public void One_Point_Is_Not_A_Curve()
 	{
-		Assert.ThrowsException<ArgumentOutOfRangeException>(() => LuxCurve.Path(Settings(), 10_000, samples: 1));
+		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => LuxCurve.Path(Settings(), 10_000, samples: 1));
 	}
 }

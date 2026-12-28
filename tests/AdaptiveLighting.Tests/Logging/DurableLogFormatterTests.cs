@@ -206,7 +206,7 @@ public sealed class DurableLogFormatterTests
 		Assert.AreEqual(DurableLogFormatter.MaxLineChars + 3, line.Length);
 	}
 
-	[DataTestMethod]
+	[TestMethod]
 	[DataRow(null)]
 	[DataRow("x")]
 	public void The_Cap_Never_Splits_A_Surrogate_Pair_Into_A_Replacement_Character(string? lead)
