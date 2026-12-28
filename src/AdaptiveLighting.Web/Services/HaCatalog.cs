@@ -41,14 +41,6 @@ public sealed record AreaEntities(
 	public static AreaEntities Empty { get; } = new([], [], []);
 }
 
-/// <param name="FriendlyName">Home Assistant's <c>friendly_name</c>, or the id when it has none.</param>
-public sealed record EntityOption(string EntityId, string FriendlyName, string? AreaName)
-{
-	public string Label => AreaName is { Length: > 0 } area
-		? $"{FriendlyName} — {area} ({EntityId})"
-		: $"{FriendlyName} ({EntityId})";
-}
-
 /// <param name="Id">The value a label field stores, since Home Assistant keeps the id through a rename.</param>
 /// <param name="Name">The display name, which is all a person ever sees.</param>
 public sealed record LabelOption(string Id, string Name);
@@ -101,6 +93,9 @@ public sealed class HaCatalog
 	///     caching it turns start-up into a standing "0 lights, 0 motion, 0 lux" for the rest of the circuit.
 	/// </remarks>
 	private readonly Dictionary<string, AreaDiscovery> _discoveries = new(StringComparer.Ordinal);
+
+	// The room of every entity, by the registry's own listing, which counts an entity whose device is in the room.
+	private Dictionary<string, (string Id, string Name)>? _rooms;
 
 	/// <summary>The globals the cached discoveries were computed with, so an edit to them cannot go unnoticed.</summary>
 	private string? _discoverySignature;
@@ -325,6 +320,7 @@ public sealed class HaCatalog
 	{
 		_discoveries.Clear();
 		_discoverySignature = null;
+		_rooms = null;
 	}
 
 	/// <summary>Every registry label with both its id and its name, for the label pickers.</summary>
@@ -539,10 +535,7 @@ public sealed class HaCatalog
 			return [.. _ha.GetAllEntities()
 				.Select(entity => entity.EntityId)
 				.Where(predicate)
-				.Select(entityId => new EntityOption(
-					entityId,
-					ReadAttribute(TryGetState(entityId), FriendlyNameAttribute) ?? entityId,
-					AreaNameOf(entityId)))
+				.Select(OptionFor)
 				.OrderBy(option => option.FriendlyName, StringComparer.CurrentCulture)];
 		}
 		catch (InvalidOperationException exception)
@@ -654,22 +647,39 @@ public sealed class HaCatalog
 
 	private IReadOnlyList<EntityOption> Describe(IReadOnlyList<string> entityIds) =>
 		[.. entityIds
-			.Select(entityId => new EntityOption(
-				entityId,
-				ReadAttribute(TryGetState(entityId), FriendlyNameAttribute) ?? entityId,
-				AreaNameOf(entityId)))
+			.Select(OptionFor)
 			.OrderBy(option => option.FriendlyName, StringComparer.CurrentCulture)];
 
-	private string? AreaNameOf(string entityId)
+	private EntityOption OptionFor(string entityId)
 	{
+		(string Id, string Name)? room = RoomsByEntity().TryGetValue(entityId, out (string Id, string Name) found) ? found : null;
+
+		return new EntityOption(entityId, FriendlyNameOrId(entityId), room?.Name, room?.Id);
+	}
+
+	private Dictionary<string, (string Id, string Name)> RoomsByEntity()
+	{
+		if (_rooms is { } known)
+			return known;
+
+		Dictionary<string, (string Id, string Name)> rooms = new(StringComparer.Ordinal);
+
 		try
 		{
-			return _registry.GetEntityRegistration(entityId)?.Area?.Name;
+			foreach (string areaId in _areas.AreaIds)
+				foreach (string entityId in _areas.EntitiesInArea(areaId))
+					rooms.TryAdd(entityId, (areaId, _areas.NameOf(areaId) ?? areaId));
 		}
 		catch (InvalidOperationException)
 		{
-			return null;
+			return [];
 		}
+
+		// Never kept empty: the registry fills after this service is first asked.
+		if (rooms.Count > 0)
+			_rooms = rooms;
+
+		return rooms;
 	}
 
 	private string? DeviceClassOf(string entityId) => ReadAttribute(TryGetState(entityId), DeviceClassAttribute);

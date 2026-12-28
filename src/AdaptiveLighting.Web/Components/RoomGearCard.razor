@@ -22,8 +22,8 @@
 				<EntityListPicker Value="@Model.Lights"
 								  ValueChanged="@Model.SetLights"
 								  Options="@Model.LightChoices"
+								  CurrentAreaId="@Model.AreaId"
 								  Others="@Model.LightOthers"
-								  OthersLabel="@RoomPageModel.OthersLabel"
 								  Lookup="@Model.Lookup"
 								  EmptyLabel="None picked"
 								  AddLabel="Add a lamp…"
@@ -54,8 +54,8 @@
 				<EntityListPicker Value="@Model.MotionSensors"
 								  ValueChanged="@Model.SetMotionSensors"
 								  Options="@Model.MotionChoices"
+								  CurrentAreaId="@Model.AreaId"
 								  Others="@Model.MotionOthers"
-								  OthersLabel="@RoomPageModel.OthersLabel"
 								  Lookup="@Model.Lookup"
 								  EmptyLabel="None picked"
 								  AddLabel="Add a motion sensor…"
@@ -89,8 +89,8 @@
 				<EntityPicker Value="@Model.LuxSensor"
 							  ValueChanged="@Model.SetLuxSensor"
 							  Options="@Model.LuxChoices"
+							  CurrentAreaId="@Model.AreaId"
 							  Others="@Model.LuxOthers"
-							  OthersLabel="@RoomPageModel.OthersLabel"
 							  NoneLabel="(none picked)"
 							  EmptyNote="@Model.EmptyNote("light-level sensors")"
 							  Placeholder="sensor.example_illuminance" />
@@ -102,7 +102,7 @@
 		}
 	</div>
 
-	@* Each list is offered in two blocks: what the room resolves to now, then everything else it could use.
+	@* Each list opens on what the room resolves to now; Show all adds everything else it could use.
 	   Naming an entity by hand overrules the include label, which is why All must stay reachable. *@
 	@if (Model.AreaId is { Length: > 0 })
 	{
@@ -137,8 +137,8 @@
 			<EntityPicker Value="@Model.DaylightSensor"
 						  ValueChanged="@Model.SetDaylightSensor"
 						  Options="@Model.DaylightChoices"
+						  CurrentAreaId="@Model.AreaId"
 						  Others="@Model.DaylightOthers"
-						  OthersLabel="@RoomPageModel.OthersLabel"
 						  NoneLabel="@Model.OutdoorSensorLabel"
 						  EmptyNote="@Model.EmptyNote("light-level sensors")"
 						  Placeholder="sensor.example_illuminance" />

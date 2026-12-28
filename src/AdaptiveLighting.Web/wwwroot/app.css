@@ -1182,7 +1182,7 @@ input[type="checkbox"] {
 	font-style: italic;
 }
 
-/* The plain selects in Global (kill-switch polarity, illuminance class …) line up with the pickers. */
+/* The plain selects in Global (illuminance class, log level …) line up with the pickers. */
 select.cell.wide {
 	width: min(24rem, 100%);
 	min-width: 0;
@@ -4405,14 +4405,6 @@ h1[tabindex="-1"]:focus {
 .theme-select:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 1px;
-}
-
-/* An open native dropdown paints its own list with the UA's colours, and a
-   transparent background would leave the closed control's options unreadable on
-   some engines. The list gets the panel it sits on. */
-.theme-select option {
-	background: var(--panel);
-	color: var(--text);
 }
 
 /*

@@ -425,6 +425,8 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		LuxSensors = _catalog.EntitiesWithDeviceClass("sensor", [_config.Global.IlluminanceDeviceClass]);
 		HomeAssistantIsAnswering = _catalog.IsHomeAssistantResponding(_config.Global);
 
+		PresenceOthers = _catalog.EntitiesInDomains("binary_sensor");
+
 		// The presence-reset override picker: discovered motion sensors plus person entities.
 		PresenceEntities = [.. _motionSensors.Concat(_catalog.EntitiesInDomains("person"))];
 
@@ -516,6 +518,9 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public IReadOnlyList<EntityOption> Scenes { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> PresenceEntities { get; private set; } = [];
+
+	/// <summary>Every other binary sensor, for the filter beside that list.</summary>
+	public IReadOnlyList<EntityOption> PresenceOthers { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> DateTimes { get; private set; } = [];
 

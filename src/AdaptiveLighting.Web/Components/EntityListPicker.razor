@@ -1,3 +1,4 @@
+@namespace Adaptive.UI
 @* Chips and not a browser multi-select: that needs ctrl-click for a second item and silently drops the list
    without it. *@
 
@@ -26,7 +27,17 @@
 	}
 
 	<div class="picker picker-addrow">
-		@if (_manual || !HasOptions)
+		@if (HasOptions)
+		{
+			<EntityChooser Id="@Id"
+						   Text="@AddLabel"
+						   Picked="@Add"
+						   Options="@Unpicked(Options)"
+						   Others="@Unpicked(Others)"
+						   CurrentAreaId="@CurrentAreaId"
+						   AnyText="@AnyText" />
+		}
+		else
 		{
 			<input type="text"
 				   id="@Id"
@@ -35,50 +46,20 @@
 				   value="@_typed"
 				   @onchange="OnTyped" />
 			<button type="button" class="picker-add" @onclick="AddTyped" disabled="@string.IsNullOrWhiteSpace(_typed)">Add</button>
-		}
-		else
-		{
-			@* An optgroup and not a disabled option, so the browser renders it as a heading a keyboard cannot
-			   land on. *@
-			<select id="@Id" class="picker-select" @bind:get="string.Empty" @bind:set="OnPicked">
-				<option value="">@AddLabel</option>
-				@foreach (EntityOption option in Available)
-				{
-					<option value="@option.EntityId">@option.Label</option>
-				}
-				@if (AvailableOthers.Count > 0)
-				{
-					<optgroup label="@OthersLabel">
-						@foreach (EntityOption option in AvailableOthers)
-						{
-							<option value="@option.EntityId">@option.Label</option>
-						}
-					</optgroup>
-				}
-			</select>
-		}
-
-		@* Both only mean something where there is a list to pick from. With none, the box is the only way in, and
-		   a disabled toggle beside it says so twice. *@
-		@if (HasOptions)
-		{
-			<button type="button" class="picker-mode" @onclick="ToggleMode">
-				@(_manual ? "Pick from list" : "Type an id")
-			</button>
-		}
-		else if (EmptyNote is { Length: > 0 })
-		{
-			<span class="picker-note">@EmptyNote</span>
+			@if (EmptyNote is { Length: > 0 })
+			{
+				<span class="picker-note">@EmptyNote</span>
+			}
 		}
 	</div>
 </div>
 
 @code {
-	/// <summary>The configured ids, in order; never <c>null</c>.</summary>
-	/// <summary>The id of the add box or list, for a label's for attribute.</summary>
+	/// <summary>The id of the add box or button, for a label's for attribute.</summary>
 	[Parameter]
 	public string? Id { get; set; }
 
+	/// <summary>The configured ids, in order; never <c>null</c>.</summary>
 	[Parameter]
 	public IReadOnlyList<string> Value { get; set; } = [];
 
@@ -86,17 +67,17 @@
 	[Parameter]
 	public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
 
-	/// <summary>The entities to offer, already filtered to the domains this field accepts.</summary>
+	/// <summary>The entities that belong in this field.</summary>
 	[Parameter]
 	public IReadOnlyList<EntityOption> Options { get; set; } = [];
 
-	/// <summary>Everything else the field could use, offered under <see cref="OthersLabel"/> below
-	/// <see cref="Options"/>, which is what the room resolves to as it stands.</summary>
+	/// <summary>Everything else the field accepts, offered behind the filter beside the search.</summary>
 	[Parameter]
 	public IReadOnlyList<EntityOption> Others { get; set; } = [];
 
+	/// <summary>The room being configured, listed first, or <c>null</c> on a page about no single room.</summary>
 	[Parameter]
-	public string OthersLabel { get; set; } = "Everything else";
+	public string? CurrentAreaId { get; set; }
 
 	[Parameter]
 	public string EmptyLabel { get; set; } = "Nothing listed.";
@@ -110,23 +91,23 @@
 	/// <summary>Why there is nothing to pick, worded by the caller: an empty list usually means it was filtered
 	/// to an area, which this component cannot tell from a disconnected Home Assistant.</summary>
 	[Parameter]
-	public string EmptyNote { get; set; } = "Nothing to pick — type an id";
+	public string EmptyNote { get; set; } = EntityPicker.DefaultEmptyNote;
 
 	/// <summary>What an id is called and whether Home Assistant knows it, which drives the "unknown" chip
 	/// styling. Left unset, an id is its own name and every id is taken on trust.</summary>
 	[Parameter]
 	public EntityLookup? Lookup { get; set; }
 
-	private string? _typed;
-	private bool _manual;
+	/// <summary>Whether any single word may be typed as an id, where the list is not of entities.</summary>
+	[Parameter]
+	public bool AnyText { get; set; }
 
+	private string? _typed;
+
+	// Asked of the whole lists: with every entity picked, there is still an id to type.
 	private bool HasOptions => Options.Count > 0 || Others.Count > 0;
 
 	// Already-chosen entities are not offered again: the same light listed twice is commanded twice per tick.
-	private IReadOnlyList<EntityOption> Available => Unpicked(Options);
-
-	private IReadOnlyList<EntityOption> AvailableOthers => Unpicked(Others);
-
 	private IReadOnlyList<EntityOption> Unpicked(IReadOnlyList<EntityOption> options) =>
 		[.. options.Where(option => !Value.Contains(option.EntityId, StringComparer.Ordinal))];
 
@@ -134,25 +115,18 @@
 
 	private bool Known(string entityId) => Lookup?.Knows(entityId) ?? true;
 
-	private void ToggleMode() => _manual = !_manual;
-
 	private void OnTyped(ChangeEventArgs args) => _typed = args.Value as string;
-
-	private Task OnPicked(string picked) => string.IsNullOrWhiteSpace(picked) ? Task.CompletedTask : Add(picked);
 
 	private async Task AddTyped()
 	{
-		if (string.IsNullOrWhiteSpace(_typed))
-			return;
-
-		string value = _typed.Trim();
+		string? value = _typed?.Trim();
 		_typed = null;
-		await Add(value).ConfigureAwait(false);
+		await Add(value);
 	}
 
-	private Task Add(string entityId)
+	private Task Add(string? entityId)
 	{
-		if (Value.Contains(entityId, StringComparer.Ordinal))
+		if (entityId is not { Length: > 0 } || Value.Contains(entityId, StringComparer.Ordinal))
 			return Task.CompletedTask;
 
 		return Commit([.. Value, entityId]);

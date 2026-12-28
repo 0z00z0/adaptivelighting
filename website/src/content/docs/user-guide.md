@@ -196,6 +196,10 @@ The page has:
   while one of those is on, the room will not turn itself off. Either list can be turned round with
   *While off*, for a switch you turn **off** to mean the same thing.
 
+  Every entity list opens with the room you are in first, then the other rooms. Search by name, room
+  or id. *Show all*, where a list has it, adds the entities that seldom belong there. An id that is
+  not listed can be typed in the search box.
+
   *Light dimly when these see movement* names sensors outside the room, such as the front steps.
   When one of them sees movement while the room is dark and empty, the room lights at *Dim light
   level* for *Dim light lasts*: someone coming in brings the lights up to the room's usual level, and

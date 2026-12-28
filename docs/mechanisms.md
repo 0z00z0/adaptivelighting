@@ -18,7 +18,7 @@ names in both repositories:
 - `Adaptive.Engine`, 48 files: periods, house mode and house state, the clock, area discovery and naming, the
   override detector, the state-store files, the room-history and last-period stores, the last-seen cache, the mode
   service, and the Home Assistant helper extensions of `AdaptiveLighting.Extensions`.
-- `Adaptive.UI`, 34 files: the shared components, the house page model and its helpers, the commissioning board,
+- `Adaptive.UI`, 43 files: the shared components, the house page model and its helpers, the commissioning board,
   the Home Assistant catalogue, and the Lamplight settings page and tabs.
 
 Lighting-only code keeps `AdaptiveLighting.*`. Assembly and package names are unchanged, so a package still carries
@@ -3150,6 +3150,25 @@ whether or not Home Assistant answered — losing it off the screen would be wor
 
 What is not shared is the shape: a mode option opens a whole editor, a period row carries one dropdown. The
 picker, the direction switch and the unknown-entity notice belong to `SelectAuthorityPanel`.
+
+### An entity list is one component, and native lists are styled
+
+`EntityChooser` is every entity list: a button that opens a panel with a search box, a *Show all* filter and
+the entities by room. `EntityPicker` wraps it for one value and `EntityListPicker` for several. The rules, the
+grouping, the search and what counts as a typed id, are `EntityPickList`, which has no markup.
+
+- The caller decides what belongs: `Options` is listed from the start and `Others` waits behind the filter.
+  `Others` may repeat `Options`; the component leaves the repeats out.
+- Rooms are told apart by area id, never by name. The room comes from the registry's own listing of each area,
+  so an entity placed only through its device is under that device's room.
+- A value no list holds is still shown, and a search that reads as an id no list holds can be used as one.
+- With nothing to list, the field is a plain text box: Home Assistant may not have answered yet.
+- *Don't switch on while* and *Don't switch off while* open on media players, input booleans, and `running` and
+  `power` binary sensors. The engine compares the state with exactly `on` and `off`, so a numeric power sensor
+  is never offered, and a media player that reads `playing` counts as neither.
+
+Every other dropdown is a native select, drawn with `appearance: base-select` in `controls.css`. A browser
+without it keeps its own list and the same behaviour.
 
 ### A dropped helper option is described once
 
