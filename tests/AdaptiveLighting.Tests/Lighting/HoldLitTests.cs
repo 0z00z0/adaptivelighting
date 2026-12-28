@@ -307,6 +307,43 @@ public sealed class HoldLitTests
 		Assert.AreEqual(AreaState.AutoActive, t.Area.State);
 	}
 
+	// ===================== a media player is on while it plays =====================
+
+	[TestMethod]
+	[DataRow("playing", false, true)]
+	[DataRow("on", false, true)]
+	[DataRow("paused", false, false)]
+	[DataRow("idle", false, false)]
+	[DataRow("standby", false, false)]
+	[DataRow("off", false, false)]
+	[DataRow("playing", true, false)]
+	[DataRow("paused", true, true)]
+	[DataRow("idle", true, true)]
+	[DataRow("standby", true, true)]
+	[DataRow("unavailable", true, false)]
+	public void A_Media_Player_Blocks_And_Holds_By_Whether_It_Plays(string state, bool inverted, bool applies)
+	{
+		const string Player = "media_player.television";
+
+		Fixture blocked = Build(ignoreWhenOn: [Player], ignoreInverted: inverted, seed: ha => ha.SetState(Player, state));
+		blocked.Ha.Trigger(Motion, "on");
+		Assert.AreEqual(applies ? AreaState.AutoVacant : AreaState.AutoActive, blocked.Area.State);
+
+		Fixture held = Lit([Player], keepLitInverted: inverted, seed: ha => ha.SetState(Player, state));
+		Advance(held, TimeSpan.FromSeconds(VacancySeconds + PreOffSeconds));
+		Assert.AreEqual(applies ? AreaState.AutoActive : AreaState.AutoVacant, held.Area.State);
+	}
+
+	[TestMethod]
+	public void Playing_Is_On_For_A_Media_Player_Only()
+	{
+		Fixture t = Build(ignoreWhenOn: [Blocker], seed: ha => ha.SetState(Blocker, "playing"));
+
+		t.Ha.Trigger(Motion, "on");
+
+		Assert.AreEqual(AreaState.AutoActive, t.Area.State);
+	}
+
 	// ===================== an entity nobody can read applies under neither polarity =====================
 
 	/// <summary>Absent from Home Assistant entirely, and the two states that read as present but say nothing.</summary>

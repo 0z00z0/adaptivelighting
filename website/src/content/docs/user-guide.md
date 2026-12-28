@@ -193,7 +193,8 @@ The page has:
 
   *Movement & timing* holds the timings. *Don't switch on while* names things that stop the room
   lighting up — a projector, a do-not-disturb switch. *Don't switch off while* is the opposite:
-  while one of those is on, the room will not turn itself off. Either list can be turned round with
+  while one of those is on, the room will not turn itself off. A media player counts as on while it
+  plays. Either list can be turned round with
   *While off*, for a switch you turn **off** to mean the same thing.
 
   Every entity list opens with the room you are in first, then the other rooms. Search by name, room

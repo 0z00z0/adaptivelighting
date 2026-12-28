@@ -3164,8 +3164,9 @@ grouping, the search and what counts as a typed id, are `EntityPickList`, which 
 - A value no list holds is still shown, and a search that reads as an id no list holds can be used as one.
 - With nothing to list, the field is a plain text box: Home Assistant may not have answered yet.
 - *Don't switch on while* and *Don't switch off while* open on media players, input booleans, and `running` and
-  `power` binary sensors. The engine compares the state with exactly `on` and `off`, so a numeric power sensor
-  is never offered, and a media player that reads `playing` counts as neither.
+  `power` binary sensors. A media player counts as on while it reads `playing` or `on`, and as off while it reads
+  `paused`, `idle`, `standby` or `off`. Everything else is compared with exactly `on` and `off`, so a numeric
+  power sensor is never offered.
 
 Every other dropdown is a native select, drawn with `appearance: base-select` in `controls.css`. A browser
 without it keeps its own list and the same behaviour.

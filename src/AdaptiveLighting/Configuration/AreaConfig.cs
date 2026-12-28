@@ -62,6 +62,7 @@ public class AreaConfig
 	public string? DaylightSensor { get; set; }
 
 	/// <summary>Entities that block auto-on while they are on: a projector, a "do not disturb" flag.</summary>
+	/// <remarks>A media player is on while it plays.</remarks>
 	public List<string>? IgnoreWhenOn { get; set; }
 
 	/// <summary>Read <see cref="IgnoreWhenOn"/> the other way: block while they are <i>off</i>.</summary>
@@ -71,7 +72,7 @@ public class AreaConfig
 	/// <summary>Entities that stop the engine switching this room's lights <i>off</i> while they are on.</summary>
 	/// <remarks>
 	///     Holds off the vacancy timeout, the pre-off warning dim and the leaving sweep. It never turns anything on,
-	///     and a person switching the lights off by hand is still obeyed.
+	///     and a person switching the lights off by hand is still obeyed. A media player is on while it plays.
 	/// </remarks>
 	public List<string>? KeepLitWhenOn { get; set; }
 
