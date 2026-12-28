@@ -1136,6 +1136,31 @@ public sealed class LightingEngineHostTests
 		Assert.AreEqual(hadBackup, host.Store.HasBackup, "and nothing new lands in the backup slot");
 	}
 
+	// Every page open reads the file again, and a retired key stays in it until somebody saves.
+	[TestMethod]
+	public void A_Retired_Key_Is_Logged_Once_However_Often_The_File_Is_Read()
+	{
+		// Saved first, so start-up has nothing to convert: a rewrite would drop the key and the test could not fail.
+		BuildHost().Save(Valid());
+		File.WriteAllText(_path,
+			File.ReadAllText(_path).Replace("  Global:", "  Global:\n    KillSwitchActiveWhenOff: true", StringComparison.Ordinal));
+		RecordingLogger<LightingConfigStore> log = new();
+		LightingEngineHost host = new(new LightingConfigStore(_path, log), NullLoggerFactory.Instance);
+
+		host.Reload();
+		host.Store.Load();
+		AdaptiveLightingConfig page = host.Store.Load();
+
+		StringAssert.Contains(File.ReadAllText(_path), "KillSwitchActiveWhenOff", StringComparison.Ordinal);
+		Assert.AreEqual(1, log.Warnings.Count(warning => warning.Contains("KillSwitchActiveWhenOff", StringComparison.Ordinal)));
+		Assert.IsTrue(host.Validate(page).Warnings.Any(warning => warning.Contains("KillSwitchActiveWhenOff", StringComparison.Ordinal)),
+			"the pages still say it");
+
+		Assert.IsTrue(host.Save(page).Written);
+		Assert.IsFalse(host.Validate(page).Warnings.Any(warning => warning.Contains("KillSwitchActiveWhenOff", StringComparison.Ordinal)),
+			"and stop saying it once the document is saved");
+	}
+
 	/// <summary>The Light on button must be closed, with a reason, wherever there is no running room behind it.</summary>
 	[TestMethod]
 	public void Lighting_A_Room_By_Hand_Is_Refused_While_Nothing_Is_Running()

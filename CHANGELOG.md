@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- A retired setting still in the settings document is logged once per start, not every time a page reads the file. The pages keep showing it until the document is saved. (#330)
+
 ## [2026.12.7] - 2026-12-28
 
 - **The master switch is one switch, stored in the app.** *Adaptive lighting* under Settings is saved with the other settings the moment it is pressed, starts switched on, and reads and writes no Home Assistant entity. **Home Assistant can no longer pause the lighting through it**: a house that named its own switch loses that link, and a house paused by a switch that is off starts with the lighting on. `KillSwitchEntity` and `KillSwitchActiveWhenOff` are retired; the setting is `Global.Enabled`. (#319)

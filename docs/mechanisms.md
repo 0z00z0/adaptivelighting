@@ -314,11 +314,14 @@ clamps to 15 % in sleep mode where the retired key asked for 30 %. Half the ligh
 `LightingConfigDocument.RetiredKeys` exists only to say so in the log on load, because the log is the one
 place left where it can be said. The key stays in the file; only the next save drops it.
 
+The file is read again on every page open, so `LightingConfigStore` passes each distinct message from the
+reader to the log once per process.
+
 ### A retired key on the page
 
 The reader is the only thing that can see a retired key, because both binders drop an unmatched key and the
-document is bound after the translation pass. So the reader carries what it found on the configuration object
-itself, in memory only, and the validator forwards it.
+document is bound after the translation pass. So the reader carries what it found on the read result, in memory
+only, and the validator forwards it.
 
 It is a warning and never an error: the document runs perfectly well with the key, and refusing the save would
 block the very page that removes it. One sentence per key however many places carry it, since a setting retired

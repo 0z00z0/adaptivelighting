@@ -18,6 +18,9 @@ public sealed class LightingConfigStore
 
 	private readonly ILogger<LightingConfigStore> _logger;
 
+	// What the parser says about the file. Every page open reads it again, and a retired key stays until a save.
+	private readonly OnceLogger _readLogger;
+
 	// Only about the bytes on disk. The engine rebuild that follows a save is guarded separately, in
 	// LightingEngineHost.
 	private readonly Lock _gate = new();
@@ -28,6 +31,7 @@ public sealed class LightingConfigStore
 		ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+		_readLogger = new OnceLogger(_logger);
 
 		FilePath = Path.GetFullPath(filePath);
 		BackupPath = FilePath + ".bak";
@@ -86,7 +90,7 @@ public sealed class LightingConfigStore
 				throw new LightingConfigException($"Not allowed to read '{FilePath}': {exception.Message}", exception);
 			}
 
-			return LightingConfigDocument.Deserialize(text, _logger);
+			return LightingConfigDocument.Deserialize(text, _readLogger);
 		}
 	}
 
@@ -151,6 +155,23 @@ public sealed class LightingConfigStore
 		{
 			// A leftover temp file is litter, not a failure, and it must not mask the real write error.
 			_logger.LogWarning(exception, "Could not remove the temporary file {Path}.", path);
+		}
+	}
+
+	// Passes each distinct message on once. Called only under _gate, so the set needs no lock of its own.
+	private sealed class OnceLogger(ILogger inner) : ILogger
+	{
+		private readonly HashSet<string> _said = new(StringComparer.Ordinal);
+
+		public IDisposable? BeginScope<TState>(TState state) where TState : notnull => inner.BeginScope(state);
+
+		public bool IsEnabled(LogLevel logLevel) => inner.IsEnabled(logLevel);
+
+		// A level that is off writes nothing, so it must not use up the message's one time.
+		public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+		{
+			if (inner.IsEnabled(logLevel) && _said.Add(formatter(state, exception)))
+				inner.Log(logLevel, eventId, state, exception, formatter);
 		}
 	}
 }
