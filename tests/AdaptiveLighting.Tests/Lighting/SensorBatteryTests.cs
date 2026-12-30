@@ -21,6 +21,9 @@ public sealed class SensorBatteryTests
 	private const string Motion = AreaTestBuilder.Motion;
 	private const string LowFlag = "binary_sensor.area_motion_battery_low";
 	private const string Level = "sensor.area_motion_battery";
+	private const string GroupLight = "light.area_reading";
+	private const string GroupMotion = "binary_sensor.area_reading_motion";
+	private const string GroupLevel = "sensor.area_reading_motion_battery";
 
 	[TestMethod]
 	public void A_Devices_Low_Flag_Is_Found_And_Decides_Over_Its_Level()
@@ -119,6 +122,49 @@ public sealed class SensorBatteryTests
 		room.Ha.Trigger(Level, "60", battery);
 		Assert.AreEqual(0, LowOnLastSnapshot(room).Length, "and it is followed from then on");
 		Assert.AreEqual(0, elsewhere, "a room with no sensor on the battery's device is not asked");
+	}
+
+	[TestMethod]
+	public void A_Later_Lookup_Lists_Each_Battery_Once_In_A_Room_With_A_Light_Group()
+	{
+		MotionBattery grouped = new(GroupMotion, null, GroupLevel);
+
+		// The lookup answers over every sensor in the room, the group's included.
+		AreaFixture room = new AreaTestBuilder()
+			.Seed(ha => ha.SetState(GroupLight, "off"))
+			.Lights([AreaTestBuilder.Light, GroupLight])
+			.MotionSensors([Motion, GroupMotion])
+			.FindBatteries(() => [new MotionBattery(Motion, null, Level), grouped])
+			.Shape(area => area with
+			{
+				MotionBatteries = [grouped],
+				Groups = [new ResolvedLightGroup("group_001", "Reading", [GroupLight], [GroupMotion], []) { MotionBatteries = [grouped] }]
+			})
+			.Build();
+		FakeAreaRegistry registry = new();
+		registry.Devices[Motion] = registry.Devices[Level] = "room_device";
+		registry.Devices[GroupMotion] = registry.Devices[GroupLevel] = "group_device";
+		using IDisposable listener = BatteryListener.Listen(
+			room.Ha,
+			registry,
+			new Dictionary<string, List<AreaController>> { [Motion] = [room.Area], [GroupMotion] = [room.Area] },
+			NullLogger.Instance);
+		Dictionary<string, object> battery = new() { ["device_class"] = "battery" };
+
+		room.Ha.Trigger(GroupLevel, "10", battery);
+		CollectionAssert.AreEqual(new[] { new SensorBattery(GroupMotion, 10) }, LowOnLastSnapshot(room));
+
+		room.Ha.Trigger(Level, "15", battery);
+		CollectionAssert.AreEquivalent(
+			new[] { new SensorBattery(Motion, 15), new SensorBattery(GroupMotion, 10) },
+			LowOnLastSnapshot(room));
+
+		room.Ha.Trigger(GroupLevel, "8", battery);
+		room.Ha.Trigger(GroupLevel, "60", battery);
+		CollectionAssert.AreEqual(new[] { new SensorBattery(Motion, 15) }, LowOnLastSnapshot(room));
+		Assert.IsTrue(
+			room.Publisher.Snapshots.All(report => (report.LowBatteries ?? []).GroupBy(low => low.SensorId).All(sensor => sensor.Count() == 1)),
+			"no report on the way lists a sensor twice either");
 	}
 
 	[TestMethod]
