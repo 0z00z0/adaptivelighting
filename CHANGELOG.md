@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.10] - 2026-12-30
+
 - A room with light groups lists a low motion sensor battery once. A battery found after start could make the room list the groups' batteries a second time. (#339)
 
 ## [2026.12.9] - 2026-12-30
