@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+## [2026.12.9] - 2026-12-30
+
 - One listener for the whole house finds batteries added to a motion sensor's device. Each room listened to every state change in Home Assistant, so the work per change grew with the number of rooms. (#335)
 
 ## [2026.12.8] - 2026-12-28
