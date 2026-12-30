@@ -1411,7 +1411,8 @@ without a save and followed from then on: the listener reads the reporting entit
 and only a room with a motion sensor on that device looks its batteries up again. It asks again on every report
 rather than only the first, because Home Assistant can send the new entity's state before its registry entry
 names the device. The watch costs a state change the same whatever the number of rooms; no timer and no request
-is added.
+is added. In a room with light groups a later lookup can leave a sensor with the room and with a group, so the
+room's list names each sensor once.
 
 ### Silent sensors on the room page
 

@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- A room with light groups lists a low motion sensor battery once. A battery found after start could make the room list the groups' batteries a second time. (#339)
+
 ## [2026.12.9] - 2026-12-30
 
 - One listener for the whole house finds batteries added to a motion sensor's device. Each room listened to every state change in Home Assistant, so the work per change grew with the number of rooms. (#335)

@@ -2486,7 +2486,8 @@ public sealed class AreaController : IDisposable
 			ChangedAt: changedInGroup?.ChangedAt ?? _changedAt,
 			// Enter clears _leadIn on leaving PreOff.
 			IsLeadIn: _leadIn,
-			LowBatteries: groups.Count > 0 ? [.. _lowBatteries.Concat(groups.SelectMany(group => group.LowBatteries ?? []))] : _lowBatteries,
+			// The room's later lookup also finds the groups' sensors, so a sensor can be in both lists.
+			LowBatteries: groups.Count > 0 ? [.. _lowBatteries.Concat(groups.SelectMany(group => group.LowBatteries ?? [])).DistinctBy(battery => battery.SensorId, StringComparer.OrdinalIgnoreCase)] : _lowBatteries,
 			ActiveModeName: _house.ActiveModeName,
 			RoomId: _roomKey,
 			AfterSave: _openingAfterSave,
