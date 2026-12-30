@@ -1405,12 +1405,13 @@ lower is low. Unavailable or unknown reads as fine. A sensor with no device, suc
 no battery and no warning. The room follows those entities on the shared state stream, so the warning costs no
 requests, and publishes with reason `SensorBattery` when the set or a low sensor's level changes. The snapshot
 carries the low sensors in `LowBatteries`, sent as `motion_sensors_low_battery`; the dashboard timeline, the
-house page's room row and the room page show it. The lookup runs when rooms are built, and again whenever a
-battery-class entity the room does not know reports on the shared state stream, so one Home Assistant adds
-later is picked up without a save and followed from then on. It asks again on every report of an unknown
-battery rather than only its first, because Home Assistant can send the new entity's state before its registry
-entry names the device. The cost is one registry lookup per room for each report of a battery the room does
-not use; no timer and no request is added.
+house page's room row and the room page show it. The lookup runs when rooms are built. One listener for the
+house watches the shared state stream for battery-class entities, so one Home Assistant adds later is picked up
+without a save and followed from then on: the listener reads the reporting entity's device from the registry,
+and only a room with a motion sensor on that device looks its batteries up again. It asks again on every report
+rather than only the first, because Home Assistant can send the new entity's state before its registry entry
+names the device. The watch costs a state change the same whatever the number of rooms; no timer and no request
+is added.
 
 ### Silent sensors on the room page
 

@@ -808,12 +808,6 @@ public sealed class AreaController : IDisposable
 
 		WatchBatteries(_batteries, []);
 
-		// A battery Home Assistant adds to a sensor's device after this room was built.
-		if (_findBatteries is not null && _area.MotionSensors.Count > 0)
-			_subscriptions.Add(_ha.StateAllChanges()
-				.Where(change => AreaEntityResolver.CouldBeBattery(change.New))
-				.SubscribeSafe(OnPossibleBattery, _logger));
-
 		_subscriptions.Add(_houseChanged.SubscribeSafe(OnHouseChanged, _logger));
 
 		// A moved sun time can put a boundary in the past as easily as the future, so this evaluates before it re-arms.
@@ -1327,13 +1321,12 @@ public sealed class AreaController : IDisposable
 		}
 	}
 
-	// Asked again on every change of a battery this room does not know, not only its first: Home Assistant can
-	// report the new entity's state before its registry entry names the device.
-	private void OnPossibleBattery(StateChange change)
+	// Asked again on every report of a battery this room does not know, not only its first.
+	internal void OnPossibleBattery(string entityId)
 	{
 		lock (_gate)
 		{
-			if (_disposed || change.EntityId() is not { } entityId || _findBatteries is not { } find)
+			if (_disposed || _area.MotionSensors.Count == 0 || _findBatteries is not { } find)
 				return;
 
 			if (_batteries.Any(battery => Names(battery, entityId)))
