@@ -12,6 +12,8 @@ against each other.
 
 ## [Unreleased]
 
+- One listener for the whole house finds batteries added to a motion sensor's device. Each room listened to every state change in Home Assistant, so the work per change grew with the number of rooms. (#335)
+
 ## [2026.12.8] - 2026-12-28
 
 - A retired setting still in the settings document is logged once per start, not every time a page reads the file. The pages keep showing it until the document is saved. (#330)

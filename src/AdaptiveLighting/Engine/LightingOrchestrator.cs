@@ -67,6 +67,9 @@ public sealed class LightingOrchestrator : IDisposable
 	// without an AreaId cannot be named, so it is absent here.
 	private readonly Dictionary<string, IReadOnlyList<string>> _motionSensorsByArea = new(StringComparer.OrdinalIgnoreCase);
 
+	// Which rooms to tell when a battery reports on a sensor's device.
+	private readonly Dictionary<string, List<AreaController>> _roomsByMotionSensor = new(StringComparer.OrdinalIgnoreCase);
+
 	private readonly CompositeDisposable _subscriptions = [];
 
 	// Serialises PublishHouseState. Nothing an area does reaches back here, so this is the only lock in the chain.
@@ -272,6 +275,8 @@ public sealed class LightingOrchestrator : IDisposable
 			}
 		}
 
+		_subscriptions.Add(BatteryListener.Listen(_ha, registry, _roomsByMotionSensor, _logger));
+
 		ReportFailures(_failures);
 	}
 
@@ -338,6 +343,14 @@ public sealed class LightingOrchestrator : IDisposable
 
 		if (areaConfig.AreaId is { Length: > 0 } areaId && areaId.Trim() is { Length: > 0 } trimmed)
 			_motionSensorsByArea[trimmed] = roomMotion;
+
+		foreach (string sensor in resolved.MotionSensors)
+		{
+			if (!_roomsByMotionSensor.TryGetValue(sensor, out List<AreaController>? rooms))
+				_roomsByMotionSensor[sensor] = rooms = [];
+
+			rooms.Add(area);
+		}
 
 		_areas.Add(area);
 		return (resolved, areaConfig.Key);

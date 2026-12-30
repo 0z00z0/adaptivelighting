@@ -1,9 +1,16 @@
+using System.Reactive.Linq;
+using System.Text.Json;
+
 using AdaptiveLighting.Abstractions;
 using AdaptiveLighting.Configuration;
 using AdaptiveLighting.Engine;
 using AdaptiveLighting.Tests.Common;
 
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Reactive.Testing;
+
+using NetDaemon.HassModel;
+using NetDaemon.HassModel.Entities;
 
 namespace AdaptiveLighting.Tests.Lighting;
 
@@ -86,13 +93,23 @@ public sealed class SensorBatteryTests
 	public void A_Battery_Added_To_The_Sensor_Later_Is_Seen_Without_A_Save()
 	{
 		IReadOnlyList<MotionBattery> onDevice = [];
+		int elsewhere = 0;
 		AreaFixture room = new AreaTestBuilder().FindBatteries(() => onDevice).Build();
+		AreaFixture other = new AreaTestBuilder().FindBatteries(() => { elsewhere++; return []; }).Build();
 		Dictionary<string, object> battery = new() { ["device_class"] = "battery" };
+		FakeAreaRegistry registry = new();
+		registry.Devices[Motion] = "sensor_device";
+		using IDisposable listener = BatteryListener.Listen(
+			room.Ha,
+			registry,
+			new Dictionary<string, List<AreaController>> { [Motion] = [room.Area], ["binary_sensor.other_motion"] = [other.Area] },
+			NullLogger.Instance);
 
 		// Reported before the registry names its device: nothing to show yet, and the next report asks again.
 		room.Ha.Trigger(Level, "15", battery);
 		Assert.AreEqual(0, LowOnLastSnapshot(room).Length);
 
+		registry.Devices[Level] = "sensor_device";
 		onDevice = [new MotionBattery(Motion, null, Level)];
 		room.Ha.Trigger(Level, "15", battery);
 
@@ -101,6 +118,114 @@ public sealed class SensorBatteryTests
 
 		room.Ha.Trigger(Level, "60", battery);
 		Assert.AreEqual(0, LowOnLastSnapshot(room).Length, "and it is followed from then on");
+		Assert.AreEqual(0, elsewhere, "a room with no sensor on the battery's device is not asked");
+	}
+
+	[TestMethod]
+	public void A_Room_Adds_No_Listener_On_The_House_And_No_Battery_Lookup()
+	{
+		(int oneListeners, _) = CostOfRooms(1);
+		(int sixListeners, int sixLookups) = CostOfRooms(6);
+
+		// Light, motion sensor and sun for each added room.
+		Assert.AreEqual(oneListeners + (5 * 3), sixListeners, "no room listens to the whole house itself");
+		Assert.AreEqual(1, sixLookups, "one registry lookup for a battery report, not one per room");
+	}
+
+	// The listeners on the house stream once started, and the registry lookups one unused battery's report costs.
+	private static (int Listeners, int Lookups) CostOfRooms(int rooms)
+	{
+		FakeHaContext ha = new();
+		AdaptiveLightingConfig config = new() { Periods = [new TimePeriodConfig { Id = "day", Name = "day", Start = "07:00" }] };
+
+		for (int room = 1; room <= rooms; room++)
+		{
+			ha.SetState($"light.room_{room}", "off");
+			ha.SetState($"binary_sensor.room_{room}_motion", "off", new() { ["device_class"] = "motion" });
+			config.Areas.Add(new AreaConfig
+			{
+				Name = $"Room {room}",
+				Lights = [$"light.room_{room}"],
+				MotionSensors = [$"binary_sensor.room_{room}_motion"]
+			});
+		}
+
+		CountingHaContext counted = new(ha);
+		CountingRegistry registry = new();
+		TestScheduler scheduler = new();
+		scheduler.AdvanceTo(AreaTestBuilder.StartsAt.Ticks);
+		using LightingOrchestrator orchestrator = new(
+			counted, registry, scheduler, config,
+			new FakeLightActuator(), new FakeStatePublisher(), new FakeNotifier(), NullLoggerFactory.Instance);
+		orchestrator.Start();
+		Assert.AreEqual(rooms, orchestrator.Areas.Count);
+
+		registry.Lookups = 0;
+		ha.Trigger("sensor.remote_battery", "80", new() { ["device_class"] = "battery" });
+
+		return (counted.Listeners, registry.Lookups);
+	}
+
+	private sealed class CountingHaContext(FakeHaContext inner) : IHaContext
+	{
+		public int Listeners { get; private set; }
+
+		IObservable<Event> IHaContext.Events => ((IHaContext)inner).Events;
+
+		public IObservable<StateChange> StateAllChanges() => Observable.Create<StateChange>(observer =>
+		{
+			Listeners++;
+			return inner.StateAllChanges().Subscribe(observer);
+		});
+
+		public EntityState? GetState(string entityId) => inner.GetState(entityId);
+
+		public IReadOnlyList<Entity> GetAllEntities() => [.. inner.GetAllEntities().Select(entity => new Entity(this, entity.EntityId))];
+
+		public void CallService(string domain, string service, ServiceTarget? target = null, object? data = null) =>
+			inner.CallService(domain, service, target, data);
+
+		public Task<JsonElement?> CallServiceWithResponseAsync(string domain, string service, ServiceTarget? target = null, object? data = null) =>
+			inner.CallServiceWithResponseAsync(domain, service, target, data);
+
+		public Area? GetAreaFromEntityId(string entityId) => inner.GetAreaFromEntityId(entityId);
+
+		public EntityRegistration? GetEntityRegistration(string entityId) => inner.GetEntityRegistration(entityId);
+
+		public void SendEvent(string eventType, object? data) => inner.SendEvent(eventType, data);
+	}
+
+	private sealed class CountingRegistry : IHaRegistry
+	{
+		public int Lookups { get; set; }
+
+		public IReadOnlyCollection<EntityRegistration> Entities => [];
+
+		public IReadOnlyCollection<Device> Devices => [];
+
+		public IReadOnlyCollection<Area> Areas => [];
+
+		public IReadOnlyCollection<Floor> Floors => [];
+
+		public IReadOnlyCollection<Label> Labels => [];
+
+		public EntityRegistration? GetEntityRegistration(string entityId)
+		{
+			Lookups++;
+			return null;
+		}
+
+		public Device? GetDevice(string deviceId)
+		{
+			Lookups++;
+			return null;
+		}
+
+		public Area? GetArea(string areaId) => null;
+
+		public Floor? GetFloor(string floorId) => null;
+
+		public Label? GetLabel(string labelId) => null;
 	}
 
 	private static bool Resolve(FakeHaContext ha, FakeAreaRegistry registry, out ResolvedArea? area) =>
